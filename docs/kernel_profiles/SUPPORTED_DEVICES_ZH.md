@@ -60,6 +60,7 @@ W3 seccomp bypass，即使并非必需，也能节省时间。
 | `6.1.157-android14-11-gbd23337e42e7-ab14791245`        | Google Pixel 9a (Tensor G4), Google Pixel 7 (Tensor G2)          |
 | `6.1.157-android14-11-g82d681c9b06b-ab14634535`        | Nothing Phone (3a) Pro (A059P)                                   |
 | `6.1.157-android14-11-g27b608536f86-ab14702606`        | Sharp AQUOS sense10 (SH-M33) — Shizuku recommended               |
+| `6.1.157-android14-11-g14047afecd8b-ab16012876`        | Xiaomi 14 (houji / 23127PN0CC), OS 4.0.2.0.XNCCNXM · 建议使用 Shizuku |
 | `6.1.162-android14-11-gce140c0e5bf5-ab15450923`        | Zenfone 11 Ultra                                                 |
 | `6.1.162-android14-11-g65896c4edca1-ab15242664`      | CMF Phone 2 Pro                                     |
 | `6.1.162-android14-11-g752d9c17787d-ab15574904`        | Google Pixel 9 Pro / 9 Pro Fold (Tensor G4)                      |
@@ -97,6 +98,7 @@ W3 seccomp bypass，即使并非必需，也能节省时间。
 | `6.6.118-android15-8-o-g178752722809-4k`               | OPPO A78 5G                                                      |
 | `6.6.127-android15-8-gb947b5758b2a-ab15580855-4k`      | Motorola Edge 40                                                 |
 | `6.6.127-android15-8-gf0987337fa35-ab15756704-4k`      | Nothing Phone (3)（A024）· Shizuku recommended                     |
+| `6.6.127-android15-8-g48ecd0dc7be8-ab16146939-4k`      | Nothing Phone (3)（A024），C5.0-261127-1550 · Shizuku recommended  |
 | `6.12.23-android16-5-g16e473de48a3-abogki462654244-4k` | REDMI K90 Pro Max                                                |
 | `6.12.23-android16-5-g75e9b1c7ae7c-abogki463945075-4k` | Xiaomi 17 / 17 Pro / 17 Pro Max / 17 Ultra                       |
 | `6.12.23-android16-5-g82efd98459a2-ab14457512-4k`      | OPPO Find X9 / Find X9 Pro                                       |
