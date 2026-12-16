@@ -12,7 +12,7 @@
 ## 目标与约束
 
 - 使用 `androidx.compose.material3` 增加第二套 Material 3 Expressive UI，完整使用其色彩、形状、排版、组件与动效体系。
-- Miuix 保持默认，除新增外观设置外不改变既有视觉与交互。
+- 初版保持 Miuix 为默认，除新增外观设置外不改变既有视觉与交互；最终默认已改为 Material（见下方“Material 成为默认 UI 风格”）。
 - 共享业务逻辑、`LSPrivilegeUiState`、`LSPrivilegeActions`、导航路径推导、字符串资源、格式化、管理器筛选与关于页元数据；两套设计体系之间不共享视觉组件。
 - 在 `lsprivilege_prefs` 中持久化 UI 风格（Miuix / Material 3 Expressive）、主题模式（跟随系统 / 浅色 / 深色，默认跟随系统）与动态取色（默认开启）。
 - 动态取色在 API 31+ 且开启时使用 `dynamicLightColorScheme` / `dynamicDarkColorScheme`；API 30 或关闭时回退到以现有品牌蓝生成的静态 TonalSpot 配色。
@@ -70,14 +70,14 @@ LSPrivilegeApp（主题 + 系统栏）
 
 - `LSPrivilegeUiState` 与 `navigationPath(state)` 仍是唯一导航权威。
 - 切换 UI 风格保留当前页面路径与全部 ViewModel 状态。
-- 默认值为 `UiStyle.MIUIX`、`ThemeMode.SYSTEM`、`dynamicColorEnabled = true`。
+- 初版默认值为 `UiStyle.MIUIX`、`ThemeMode.SYSTEM`、`dynamicColorEnabled = true`；最终规则为缺失/未知 `ui_style` → `MATERIAL_EXPRESSIVE`，显式保存的 `miuix` → `MIUIX`，`ThemeMode.SYSTEM`，`dynamicColorEnabled = true`。
 - API < 31 或关闭动态取色时，MD3E 使用编译期静态配色；不得崩溃或出现缺色。
 - Miuix 页面 key、动作与弹层顺序保持不变。
 
 ## 兼容与回滚
 
-- 老版本没有新 preference key，加载默认值（Miuix、跟随系统、动态取色开启），升级后仍为 Miuix。
-- 未知持久化值回退默认值。
+- 初版行为：没有新 preference key 的既有安装加载 Miuix；当前行为：缺失或未知 key 加载 Material，显式保存过 `miuix` 的既有安装继续使用 Miuix。
+- 未知持久化值回退到 Material、跟随系统、动态取色开启。
 - 回滚即回退本分支；不触及 profile、native 或 wire 格式。
 
 ## 验证矩阵
@@ -87,7 +87,7 @@ LSPrivilegeApp（主题 + 系统栏）
 | 构建 | `gradlew.bat :app:assembleDebug` | 成功且无新增告警 |
 | 单元测试 | `gradlew.bat :app:testDebugUnitTest` | 全部通过，含外观默认/持久化测试 |
 | 静态检查 | `gradlew.bat :app:lintDebug` | 无新增错误 |
-| 全新安装（`82c9e320`） | `pm clear` 后启动 | 默认 Miuix |
+| 全新安装（`82c9e320`） | `pm clear` 后启动 | 初版为默认 Miuix（历史；当前默认为 Material） |
 | 热切换与持久化 | Advanced -> Material 3 Expressive -> 切页 -> 强停重启 | 立即切换，重启后保持 MD3E |
 | 动态取色回退 | API 30 设备 | 使用静态 TonalSpot，设置说明回退行为 |
 | 动态取色支持 | API 36 设备 | 开启时使用壁纸配色；关闭时静态配色 |
@@ -115,7 +115,7 @@ LSPrivilegeApp（主题 + 系统栏）
 
 - `gradlew.bat :app:assembleDebug :app:testDebugUnitTest`：成功；`AppearanceSettingsTest` 与 `Md3eThemePolicyTest` 通过。
 - `gradlew.bat :app:lintDebug`：仅剩既有的 `QueryAllPackagesPermission` manifest 错误与既有的依赖/拼写/未使用字符串警告；改动文件无 lint 发现。
-- 设备 `82c9e320`（Android 11 / API 30）：全新安装默认 Miuix 且无外观 preference；Miuix ↔ MD3E 运行时切换保留当前页面；UI 风格、主题模式与动态取色开关在强停重启后保持；MD3E 动态取色显示不支持回退并使用静态 TonalSpot 配色；系统/浅色/深色主题与系统栏渲染正常；MD3E 全部页面、列表/输入/提示/删除弹窗、管理器选择弹层、CPU 菜单、开关、树展开与返回导航均已验证；Miuix 页面、共享管理器选择器、关于页链接及深浅色主题无布局回归；截图视觉审查在修复横幅与列表弹窗后未再发现缺陷。
+- 初版设备结果（历史；当前默认值由 `AppearanceSettingsTest` 断言为 Material）：设备 `82c9e320`（Android 11 / API 30）：全新安装默认 Miuix 且无外观 preference；Miuix ↔ MD3E 运行时切换保留当前页面；UI 风格、主题模式与动态取色开关在强停重启后保持；MD3E 动态取色显示不支持回退并使用静态 TonalSpot 配色；系统/浅色/深色主题与系统栏渲染正常；MD3E 全部页面、列表/输入/提示/删除弹窗、管理器选择弹层、CPU 菜单、开关、树展开与返回导航均已验证；Miuix 页面、共享管理器选择器、关于页链接及深浅色主题无布局回归；截图视觉审查在修复横幅与列表弹窗后未再发现缺陷。
 - 未修改 native 代码。已复核宿主工具链：WSL Ubuntu 提供 `make`/`cc`/`c++`，26 个 native host tests 在其上通过；`tcp_zerocopy_route_test` 因 `src/core/route/tcp_zerocopy_route.cpp:47` 使用 ARM64 `yield` 内联汇编而无法在 x86_64 上汇编（既有宿主机架构限制，不是缺少工具链）。NDK `make -C src lint-tidy` 通过且 0 findings，NDK native 产物已是最新。
 
 ## 设备复查后的视觉微调（2026-12-17）

@@ -12,7 +12,7 @@ English | [简体中文](md3e-ui-plan_ZH.md)
 ## Goals and constraints
 
 - Add a second Rocket/Compose UI built with `androidx.compose.material3` Material 3 Expressive tokens, components, shapes, typography, and motion.
-- Keep Miuix as the default and preserve its existing visuals and interaction, except for the additive appearance settings.
+- Initial pass: keep Miuix as the default and preserve its existing visuals and interaction, except for the additive appearance settings. The final default is Material (see “Material becomes the default UI style” below).
 - Share business logic, `LSPrivilegeUiState`, `LSPrivilegeActions`, navigation path derivation, string resources, formatting, manager-picker filtering, and about metadata. Do not share visual components between design systems.
 - Persist UI style (Miuix / Material 3 Expressive), theme mode (System / Light / Dark, default System), and dynamic color (default on) in `lsprivilege_prefs`.
 - Dynamic color uses `dynamicLightColorScheme` / `dynamicDarkColorScheme` on API 31+ when enabled. On API 30 or when disabled, fall back to a static TonalSpot scheme seeded from the existing brand blue.
@@ -70,14 +70,14 @@ Invariants:
 
 - `LSPrivilegeUiState` and `navigationPath(state)` remain the only navigation authority.
 - Changing UI style preserves the current screen path and all ViewModel state.
-- Defaults are `UiStyle.MIUIX`, `ThemeMode.SYSTEM`, `dynamicColorEnabled = true`.
+- Initial-pass defaults were `UiStyle.MIUIX`, `ThemeMode.SYSTEM`, `dynamicColorEnabled = true`; the final rule is missing/unknown `ui_style` → `MATERIAL_EXPRESSIVE`, explicit persisted `miuix` → `MIUIX`, `ThemeMode.SYSTEM`, `dynamicColorEnabled = true`.
 - On API < 31 or when dynamic color is disabled, MD3E selects the compiled static scheme; no crash or missing-color path.
 - Miuix screen keys, actions, and overlay ordering stay unchanged.
 
 ## Compatibility and rollback
 
-- Existing installs have no new preference keys; they load the defaults (Miuix, system theme, dynamic color on), so upgrades stay on Miuix.
-- Unknown persisted values fall back to defaults.
+- Initial-pass behavior: existing installs with no new preference keys loaded Miuix. Current behavior: missing or unknown keys load Material; existing installs that explicitly saved `miuix` stay on Miuix.
+- Unknown persisted values fall back to Material, system theme, and dynamic color on.
 - Rollback is reverting this branch; no profile, native, or wire format is touched.
 
 ## Verification matrix
@@ -87,7 +87,7 @@ Invariants:
 | Build | `gradlew.bat :app:assembleDebug` | Success, no new warnings |
 | Unit tests | `gradlew.bat :app:testDebugUnitTest` | All pass, including appearance defaults/persistence |
 | Static checks | `gradlew.bat :app:lintDebug` | No new errors |
-| Fresh install (`82c9e320`) | `pm clear`, launch | Miuix default |
+| Fresh install (`82c9e320`) | `pm clear`, launch | Initial pass: Miuix default (historical; current default is Material) |
 | Hot switch & persistence | Advanced -> Material 3 Expressive -> switch screens -> force-stop/relaunch | Immediate switch, MD3E remains after relaunch |
 | Dynamic color fallback | API 30 device | Static TonalSpot colors, setting reflects unsupported fallback |
 | Dynamic color supported | API 36 device | Wallpaper scheme used when enabled; static when disabled |
@@ -115,7 +115,7 @@ Invariants:
 
 - `gradlew.bat :app:assembleDebug :app:testDebugUnitTest`: success; `AppearanceSettingsTest` and `Md3eThemePolicyTest` pass.
 - `gradlew.bat :app:lintDebug`: only the pre-existing `QueryAllPackagesPermission` manifest error and pre-existing dependency/typo/unused-string warnings; no findings in changed files.
-- Device `82c9e320` (Android 11 / API 30): fresh install defaults to Miuix with no appearance prefs; runtime switch Miuix ↔ MD3E preserves the current screen; UI style, theme mode, and dynamic-color preference persist across force-stop; MD3E dynamic color shows the unsupported fallback and uses the static TonalSpot scheme; system/light/dark themes and system bars render correctly; all MD3E pages, list/input/notice/delete dialogs, manager picker sheet, CPU menu, switches, tree expansion, and back navigation were exercised; Miuix pages, shared manager picker, About links, and light/dark themes showed no layout regression; a visual audit of MD3E and Miuix screenshots found no remaining defects after the banner and list-dialog adjustments.
+- Initial-pass device result (historical; current defaults assert Material in `AppearanceSettingsTest`): device `82c9e320` (Android 11 / API 30): fresh install defaulted to Miuix with no appearance prefs; runtime switch Miuix ↔ MD3E preserves the current screen; UI style, theme mode, and dynamic-color preference persist across force-stop; MD3E dynamic color shows the unsupported fallback and uses the static TonalSpot scheme; system/light/dark themes and system bars render correctly; all MD3E pages, list/input/notice/delete dialogs, manager picker sheet, CPU menu, switches, tree expansion, and back navigation were exercised; Miuix pages, shared manager picker, About links, and light/dark themes showed no layout regression; a visual audit of MD3E and Miuix screenshots found no remaining defects after the banner and list-dialog adjustments.
 - Native code was not touched. The host toolchain was rechecked: WSL Ubuntu provides `make`/`cc`/`c++`; 26 native host tests pass there. `tcp_zerocopy_route_test` cannot assemble on x86_64 because `src/core/route/tcp_zerocopy_route.cpp:47` uses ARM64 `yield` inline asm (an existing host-architecture limitation, not a missing toolchain). NDK `make -C src lint-tidy` passes with 0 findings, and the NDK native build is up to date.
 
 ## Refinement after device review (2026-12-17)
