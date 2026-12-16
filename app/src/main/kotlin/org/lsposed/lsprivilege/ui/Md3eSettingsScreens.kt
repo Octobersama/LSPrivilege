@@ -23,11 +23,13 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.ColorLens
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -36,11 +38,14 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Inventory2
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -79,15 +84,29 @@ private fun Md3eSubpageScaffold(
     onBack: () -> Unit,
     content: LazyListScope.() -> Unit,
 ) {
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.surface,
-        topBar = { Md3eSubpageTopBar(title = title, onBack = onBack) },
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        topBar = {
+            LargeFlexibleTopAppBar(
+                title = { Text(title) },
+                navigationIcon = {
+                    Md3eTopBarBackButton(onClick = onBack)
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ),
+                scrollBehavior = scrollBehavior,
+            )
+        },
     ) { paddingValues ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .imePadding(),
+                .imePadding()
+                .nestedScroll(scrollBehavior.nestedScrollConnection),
             contentPadding = md3ePagePadding(paddingValues),
             verticalArrangement = Arrangement.spacedBy(Md3eSpacing.md),
             content = content,
@@ -105,69 +124,8 @@ internal fun Md3eAdvancedScreen(
         title = stringResource(R.string.advanced_settings),
         onBack = actions::onCloseAdvanced,
     ) {
-        item(key = "appearance-title") {
-            Md3eSectionTitle(stringResource(R.string.appearance_section))
-        }
-        item(key = "appearance") {
-            Md3eGroup {
-                Md3eDropdownRow(
-                    title = stringResource(R.string.ui_style_label),
-                    items = UiStyle.entries.map { uiStyleLabel(it) },
-                    selectedIndex = UiStyle.entries.indexOf(state.uiStyle),
-                    onSelectedIndexChange = { actions.onUiStyleChanged(UiStyle.entries[it]) },
-                )
-                Md3eGroupDivider()
-                Column(
-                    modifier = Modifier.padding(
-                        horizontal = Md3eSpacing.md,
-                        vertical = Md3eSpacing.sm,
-                    ),
-                ) {
-                    Text(
-                        text = stringResource(R.string.theme_mode_label),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = stringResource(R.string.theme_mode_summary),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(Md3eSpacing.sm))
-                    val modes = ThemeMode.entries
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        modes.forEachIndexed { index, mode ->
-                            SegmentedButton(
-                                selected = state.themeMode == mode,
-                                onClick = { actions.onThemeModeChanged(mode) },
-                                shape = SegmentedButtonDefaults.itemShape(index, modes.size),
-                                label = {
-                                    Text(
-                                        text = themeModeLabel(mode),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        maxLines = 1,
-                                    )
-                                },
-                            )
-                        }
-                    }
-                }
-                Md3eGroupDivider()
-                Md3eSwitchRow(
-                    title = stringResource(R.string.dynamic_color_label),
-                    summary = stringResource(
-                        if (isDynamicColorSupported) {
-                            R.string.dynamic_color_summary
-                        } else {
-                            R.string.dynamic_color_unsupported_summary
-                        },
-                    ),
-                    checked = state.dynamicColorEnabled,
-                    onCheckedChange = actions::onDynamicColorChanged,
-                    enabled = isDynamicColorSupported,
-                )
-            }
+        item(key = "testing-title") {
+            Md3eSectionTitle(stringResource(R.string.testing_section))
         }
         item(key = "testing") {
             Md3eGroup {
@@ -176,6 +134,7 @@ internal fun Md3eAdvancedScreen(
                     summary = stringResource(R.string.force_attack_test_summary),
                     checked = state.forceAttackTestEnabled,
                     onCheckedChange = actions::onForceAttackTestChanged,
+                    leadingIcon = Icons.Rounded.Science,
                 )
                 Md3eGroupDivider()
                 Md3eSwitchRow(
@@ -183,8 +142,12 @@ internal fun Md3eAdvancedScreen(
                     summary = stringResource(R.string.force_post_process_summary),
                     checked = state.forcePostProcessEnabled,
                     onCheckedChange = actions::onForcePostProcessChanged,
+                    leadingIcon = Icons.Rounded.RestartAlt,
                 )
             }
+        }
+        item(key = "configuration-title") {
+            Md3eSectionTitle(stringResource(R.string.configuration_section))
         }
         item(key = "parameters") {
             Md3eGroup {
@@ -196,6 +159,9 @@ internal fun Md3eAdvancedScreen(
                 )
             }
         }
+        item(key = "debugging-title") {
+            Md3eSectionTitle(stringResource(R.string.debugging_section))
+        }
         item(key = "export") {
             Md3eGroup {
                 Md3eSwitchRow(
@@ -203,6 +169,7 @@ internal fun Md3eAdvancedScreen(
                     summary = stringResource(R.string.debug_export_log_summary),
                     checked = state.debugExportEnabled,
                     onCheckedChange = actions::onDebugExportChanged,
+                    leadingIcon = Icons.Rounded.BugReport,
                 )
                 AnimatedVisibility(
                     visible = state.debugExportEnabled,
@@ -227,6 +194,7 @@ internal fun Md3eAdvancedScreen(
                             summary = stringResource(R.string.debug_kernel_log_summary),
                             checked = state.debugKernelLogEnabled,
                             onCheckedChange = actions::onDebugKernelLogChanged,
+                            leadingIcon = Icons.Rounded.Terminal,
                         )
                     }
                 }
@@ -239,6 +207,69 @@ internal fun Md3eAdvancedScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+            }
+        }
+        item(key = "appearance-title") {
+            Md3eSectionTitle(stringResource(R.string.appearance_section))
+        }
+        item(key = "appearance") {
+            Md3eGroup {
+                Md3eDropdownRow(
+                    title = stringResource(R.string.ui_style_label),
+                    items = UiStyle.entries.map { uiStyleLabel(it) },
+                    selectedIndex = UiStyle.entries.indexOf(state.uiStyle),
+                    onSelectedIndexChange = { actions.onUiStyleChanged(UiStyle.entries[it]) },
+                    leadingIcon = Icons.Rounded.Palette,
+                )
+                Md3eGroupDivider()
+                Row(
+                    modifier = Modifier.padding(
+                        horizontal = Md3eSpacing.md,
+                        vertical = Md3eSpacing.sm,
+                    ),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(Md3eSpacing.sm),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.DarkMode,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(24.dp),
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.theme_mode_label),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Spacer(Modifier.height(Md3eSpacing.sm))
+                        val modes = ThemeMode.entries
+                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                            modes.forEachIndexed { index, mode ->
+                                SegmentedButton(
+                                    selected = state.themeMode == mode,
+                                    onClick = { actions.onThemeModeChanged(mode) },
+                                    shape = SegmentedButtonDefaults.itemShape(index, modes.size),
+                                    label = {
+                                        Text(
+                                            text = themeModeLabel(mode),
+                                            style = MaterialTheme.typography.labelMedium,
+                                            maxLines = 1,
+                                        )
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+                Md3eGroupDivider()
+                Md3eSwitchRow(
+                    title = stringResource(R.string.dynamic_color_label),
+                    checked = state.dynamicColorEnabled,
+                    onCheckedChange = actions::onDynamicColorChanged,
+                    enabled = isDynamicColorSupported,
+                    leadingIcon = Icons.Rounded.ColorLens,
+                )
             }
         }
         item(key = "about") {
@@ -420,7 +451,7 @@ private fun Md3eUserProfileCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = MaterialTheme.colorScheme.surfaceBright,
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Row(
@@ -430,7 +461,12 @@ private fun Md3eUserProfileCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Md3eSpacing.sm),
         ) {
-            Md3eIconTile(icon = Icons.Rounded.Description)
+            Icon(
+                imageVector = Icons.Rounded.Description,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(24.dp),
+            )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = profile.name,
@@ -873,7 +909,7 @@ private fun Md3eProfileTree(
                     onClick = { onToggle(node.path, !isExpanded) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    color = MaterialTheme.colorScheme.surfaceBright,
                     contentColor = MaterialTheme.colorScheme.onSurface,
                 ) {
                     Row(
@@ -956,21 +992,16 @@ internal fun Md3eAboutScreen(onBack: () -> Unit) {
     val licenseLinks = aboutLicenseLinks()
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(stringResource(R.string.about)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = stringResource(R.string.action_back),
-                        )
-                    }
+                    Md3eTopBarBackButton(onClick = onBack)
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 ),
                 scrollBehavior = scrollBehavior,
             )

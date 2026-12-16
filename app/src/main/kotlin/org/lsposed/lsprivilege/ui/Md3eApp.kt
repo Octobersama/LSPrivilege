@@ -1,14 +1,10 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
+)
 
 package org.lsposed.lsprivilege.ui
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -45,17 +41,18 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
+import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -81,18 +78,22 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import org.lsposed.lsprivilege.R
 import org.lsposed.lsprivilege.data.ManagerScanner
 import org.lsposed.lsprivilege.domain.model.ShizukuStatus
+import top.yukonga.miuix.kmp.nav.core.NavDisplay
+import top.yukonga.miuix.kmp.nav.core.navBackStackOf
+import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 
 @Composable
 internal fun Md3ePrivilegeApp(
@@ -101,53 +102,69 @@ internal fun Md3ePrivilegeApp(
     darkTheme: Boolean,
 ) {
     Md3eTheme(darkTheme = darkTheme, dynamicColorEnabled = state.dynamicColorEnabled) {
-        val path = navigationPath(state)
-        val current = path.lastOrNull() ?: LSPrivilegeScreen.Main
-        val motionScheme = MaterialTheme.motionScheme
-        val spatialSpec = motionScheme.defaultSpatialSpec<IntOffset>()
-        val effectsSpec = motionScheme.defaultEffectsSpec<Float>()
+        val desiredPath = navigationPath(state)
+        val backStack = remember {
+            navBackStackOf(LSPrivilegeScreen.Main).apply { addAll(desiredPath.drop(1)) }
+        }
+        LaunchedEffect(desiredPath) { syncNavigationPath(backStack, desiredPath) }
+        val swipeBack = if (LocalLayoutDirection.current == LayoutDirection.Rtl) {
+            NavSwipeDirection.RightToLeft
+        } else {
+            NavSwipeDirection.LeftToRight
+        }
+        val backdropColor = MaterialTheme.colorScheme.surfaceContainer
+        val navEffects = remember(backdropColor) { md3eNavEffects(backdropColor) }
         var dialogWasVisible by remember { mutableStateOf(state.dialogVisible) }
         LaunchedEffect(state.dialogVisible) {
             if (dialogWasVisible && !state.dialogVisible) actions.onDialogDismissFinished()
             dialogWasVisible = state.dialogVisible
         }
-        BackHandler(enabled = path.size > 1) {
-            handleAppBack(state, actions) {
-                if (path.size > 1) closeScreen(path.last(), actions)
-            }
-        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.surface),
+                .background(backdropColor),
         ) {
-            AnimatedContent(
-                targetState = path,
+            NavDisplay(
+                backStack = backStack,
                 modifier = Modifier.fillMaxSize(),
-                contentKey = { it.lastOrNull() ?: LSPrivilegeScreen.Main },
-                transitionSpec = {
-                    if (targetState.size >= initialState.size) {
-                        (slideInHorizontally(spatialSpec) { it / 3 } + fadeIn(effectsSpec))
-                            .togetherWith(slideOutHorizontally(spatialSpec) { -it / 6 } + fadeOut(effectsSpec))
-                    } else {
-                        (slideInHorizontally(spatialSpec) { -it / 3 } + fadeIn(effectsSpec))
-                            .togetherWith(slideOutHorizontally(spatialSpec) { it / 6 } + fadeOut(effectsSpec))
+                transition = Md3eNavTransition,
+                effects = navEffects,
+                onBack = {
+                    handleAppBack(state, actions) {
+                        val screen = backStack.lastOrNull() as? LSPrivilegeScreen
+                        if (screen != null && screen != LSPrivilegeScreen.Main) {
+                            closeScreen(screen, actions)
+                            backStack.removeAt(backStack.lastIndex)
+                        }
                     }
                 },
-                label = "md3e-screen",
-            ) { targetPath ->
-                when (val screen = targetPath.lastOrNull() ?: LSPrivilegeScreen.Main) {
-                    LSPrivilegeScreen.Main -> Md3eMainScreen(state, actions)
-                    LSPrivilegeScreen.Advanced -> Md3eAdvancedScreen(state, actions)
-                    LSPrivilegeScreen.About -> Md3eAboutScreen(actions::onCloseAbout)
-                    LSPrivilegeScreen.Parameters -> Md3eParameterScreen(state, actions)
-                    LSPrivilegeScreen.LoadConfig -> Md3eLoadConfigScreen(state, actions)
-                    LSPrivilegeScreen.Builtin -> Md3eBuiltinProfileScreen(state, actions)
-                    is LSPrivilegeScreen.UserProfileDetail ->
-                        Md3eUserProfileDetailScreen(state, actions, screen.name)
-
-                    LSPrivilegeScreen.ProfileOverride -> Md3eProfileOverrideScreen(state, actions)
-                    LSPrivilegeScreen.AdvancedOverride -> Md3eAdvancedOverrideScreen(state, actions)
+            ) {
+                entry<LSPrivilegeScreen.Main>(swipeDismiss = NavSwipeDirection.None) {
+                    Md3eScreenContent(LSPrivilegeScreen.Main, state, actions)
+                }
+                entry<LSPrivilegeScreen.Advanced>(swipeDismiss = swipeBack) {
+                    Md3eScreenContent(LSPrivilegeScreen.Advanced, state, actions)
+                }
+                entry<LSPrivilegeScreen.About>(swipeDismiss = swipeBack) {
+                    Md3eScreenContent(LSPrivilegeScreen.About, state, actions)
+                }
+                entry<LSPrivilegeScreen.Parameters>(swipeDismiss = swipeBack) {
+                    Md3eScreenContent(LSPrivilegeScreen.Parameters, state, actions)
+                }
+                entry<LSPrivilegeScreen.LoadConfig>(swipeDismiss = swipeBack) {
+                    Md3eScreenContent(LSPrivilegeScreen.LoadConfig, state, actions)
+                }
+                entry<LSPrivilegeScreen.Builtin>(swipeDismiss = swipeBack) {
+                    Md3eScreenContent(LSPrivilegeScreen.Builtin, state, actions)
+                }
+                entry<LSPrivilegeScreen.UserProfileDetail>(swipeDismiss = swipeBack) { screen ->
+                    Md3eScreenContent(screen, state, actions)
+                }
+                entry<LSPrivilegeScreen.ProfileOverride>(swipeDismiss = swipeBack) {
+                    Md3eScreenContent(LSPrivilegeScreen.ProfileOverride, state, actions)
+                }
+                entry<LSPrivilegeScreen.AdvancedOverride>(swipeDismiss = swipeBack) {
+                    Md3eScreenContent(LSPrivilegeScreen.AdvancedOverride, state, actions)
                 }
             }
             Md3eGenericDialog(state, actions)
@@ -157,6 +174,27 @@ internal fun Md3ePrivilegeApp(
             Md3eExecutionSheet(state, actions)
             Md3eManagerPickerSheet(state, actions)
         }
+    }
+}
+
+@Composable
+private fun Md3eScreenContent(
+    screen: LSPrivilegeScreen,
+    state: LSPrivilegeUiState,
+    actions: LSPrivilegeActions,
+) {
+    when (screen) {
+        LSPrivilegeScreen.Main -> Md3eMainScreen(state, actions)
+        LSPrivilegeScreen.Advanced -> Md3eAdvancedScreen(state, actions)
+        LSPrivilegeScreen.About -> Md3eAboutScreen(actions::onCloseAbout)
+        LSPrivilegeScreen.Parameters -> Md3eParameterScreen(state, actions)
+        LSPrivilegeScreen.LoadConfig -> Md3eLoadConfigScreen(state, actions)
+        LSPrivilegeScreen.Builtin -> Md3eBuiltinProfileScreen(state, actions)
+        is LSPrivilegeScreen.UserProfileDetail ->
+            Md3eUserProfileDetailScreen(state, actions, screen.name)
+
+        LSPrivilegeScreen.ProfileOverride -> Md3eProfileOverrideScreen(state, actions)
+        LSPrivilegeScreen.AdvancedOverride -> Md3eAdvancedOverrideScreen(state, actions)
     }
 }
 
@@ -172,7 +210,7 @@ private fun Md3eMainScreen(
     }
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
@@ -186,8 +224,8 @@ private fun Md3eMainScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 ),
                 scrollBehavior = scrollBehavior,
             )
@@ -390,7 +428,7 @@ private fun Md3eActivationStatusCard(
 
 @Composable
 private fun Md3eDeviceInfoCard(state: LSPrivilegeUiState) {
-    Md3eGroup(color = MaterialTheme.colorScheme.surfaceContainerLow) {
+    Md3eGroup {
         SelectionContainer {
             Column(
                 modifier = Modifier.padding(Md3eSpacing.md),
@@ -426,7 +464,12 @@ private fun Md3eDeviceInfoRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Md3eSpacing.md),
     ) {
-        Md3eIconTile(icon = icon)
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(24.dp),
+        )
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
@@ -469,7 +512,8 @@ private fun Md3eControlPanel(
                 items = state.cpuPairLabels,
                 selectedIndex = if (customPair == null) state.cpuPairIndex else -1,
                 onSelectedIndexChange = actions::onCpuPairSelected,
-                summary = customSummary,
+                leadingIcon = Icons.Rounded.Memory,
+                value = customSummary,
             )
         }
         Md3eGroupDivider()
@@ -478,6 +522,7 @@ private fun Md3eControlPanel(
             summary = stringResource(R.string.safe_mode_summary),
             checked = state.safeModeEnabled,
             onCheckedChange = actions::onSafeModeChanged,
+            leadingIcon = Icons.Rounded.Security,
         )
         Md3eGroupDivider()
         Md3eSwitchRow(
@@ -497,6 +542,7 @@ private fun Md3eControlPanel(
             ),
             checked = state.shizukuEnabled,
             onCheckedChange = actions::onShizukuChanged,
+            leadingIcon = Icons.Rounded.Terminal,
         )
     }
 }
@@ -531,9 +577,8 @@ private fun Md3eRunButton(
         },
     ) {
         if (running) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(18.dp),
-                strokeWidth = 2.dp,
+            LoadingIndicator(
+                modifier = Modifier.size(20.dp),
                 color = LocalContentColor.current,
             )
             Spacer(Modifier.width(Md3eSpacing.xs))
@@ -561,7 +606,7 @@ private fun Md3eExecutionSheet(
         },
         sheetState = sheetState,
         shape = MaterialTheme.shapes.extraLarge,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         dragHandle = { BottomSheetDefaults.DragHandle() },
     ) {
         Column(
@@ -656,7 +701,7 @@ private fun Md3eManagerPickerSheet(
         onDismissRequest = actions::onCloseManagerPicker,
         sheetState = sheetState,
         shape = MaterialTheme.shapes.extraLarge,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         dragHandle = { BottomSheetDefaults.DragHandle() },
     ) {
         Column(
@@ -859,6 +904,7 @@ private fun Md3eGenericDialog(
                         label = { Text(stringResource(state.dialogMessageRes)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
+                        shape = MaterialTheme.shapes.large,
                     )
                 },
                 confirmButton = {

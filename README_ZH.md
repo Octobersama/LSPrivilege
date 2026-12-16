@@ -74,3 +74,8 @@ build/extract/release/lsprivilege-extract OTA.zip --format conf --out profile.co
 - [NebuSec/CyberMeowfia](https://github.com/NebuSec/CyberMeowfia)
 - [JoinChang/ghostlock-oneplus](https://github.com/JoinChang/ghostlock-oneplus)
 - [x-spy/CVE-2026-43499-popsicle](https://github.com/x-spy/CVE-2026-43499-popsicle)
+
+交互与动画参考：
+
+- [BakaSU / ReSukiSU](https://github.com/Baka-SU/BakaSU) — 预测式返回交互与 Material 3 Expressive 设置界面设计参考（仅行为参考，未复制 GPL 实现）
+- [SukiSU Ultra / Nova](https://github.com/SukiSU-Ultra/SukiSU-Ultra) — 全宽预测式返回滑动/视差与 Material 3 Expressive 组件参考（仅行为参考，未复制 GPL 实现）

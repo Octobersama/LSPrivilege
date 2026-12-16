@@ -287,15 +287,14 @@
     <string name="force_post_process_summary">Tras cada ejecución correcta, reinicia para aplicar el postprocesamiento aunque la detección de Zygisk/LSPosed esté vacía o inactiva.</string>
     <string name="appearance_section">Apariencia</string>
     <string name="ui_style_label">Estilo de interfaz</string>
-    <string name="ui_style_summary">Cambia entre Miuix y Material 3 Expressive sin reiniciar</string>
     <string name="ui_style_miuix">Miuix</string>
-    <string name="ui_style_material">Material 3 Expressive</string>
+    <string name="ui_style_material">Material</string>
+    <string name="testing_section">Pruebas</string>
+    <string name="configuration_section">Configuración</string>
+    <string name="debugging_section">Depuración</string>
     <string name="theme_mode_label">Tema</string>
-    <string name="theme_mode_summary">Sigue el sistema o fuerza el modo claro u oscuro</string>
     <string name="theme_mode_system">Seguir el sistema</string>
     <string name="theme_mode_light">Claro</string>
     <string name="theme_mode_dark">Oscuro</string>
     <string name="dynamic_color_label">Color dinámico del fondo</string>
-    <string name="dynamic_color_summary">Genera la paleta de Material 3 Expressive desde el fondo de pantalla</string>
-    <string name="dynamic_color_unsupported_summary">Requiere Android 12 o posterior; se usa la paleta integrada de Material 3</string>
 </resources>

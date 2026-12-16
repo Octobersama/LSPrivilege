@@ -171,38 +171,6 @@ internal fun AdvancedScreen(
             contentPadding = pageContentPadding(paddingValues),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(key = "appearance") {
-                Card {
-                    OverlaySpinnerPreference(
-                        title = stringResource(R.string.ui_style_label),
-                        summary = stringResource(R.string.ui_style_summary),
-                        items = styleLabels.map { DropdownItem(icon = null, title = it) },
-                        selectedIndex = state.uiStyle.ordinal,
-                        showValue = true,
-                        onSelectedIndexChange = { actions.onUiStyleChanged(UiStyle.entries[it]) },
-                    )
-                    OverlaySpinnerPreference(
-                        title = stringResource(R.string.theme_mode_label),
-                        summary = stringResource(R.string.theme_mode_summary),
-                        items = themeLabels.map { DropdownItem(icon = null, title = it) },
-                        selectedIndex = state.themeMode.ordinal,
-                        showValue = true,
-                        onSelectedIndexChange = { actions.onThemeModeChanged(ThemeMode.entries[it]) },
-                    )
-                    SwitchPreference(
-                        checked = state.dynamicColorEnabled,
-                        onCheckedChange = actions::onDynamicColorChanged,
-                        title = stringResource(R.string.dynamic_color_label),
-                        summary = stringResource(
-                            if (isDynamicColorSupported) {
-                                R.string.dynamic_color_summary
-                            } else {
-                                R.string.dynamic_color_unsupported_summary
-                            },
-                        ),
-                    )
-                }
-            }
             item(key = "forceAttack") {
                 Card {
                     SwitchPreference(
@@ -265,6 +233,29 @@ internal fun AdvancedScreen(
                             )
                         }
                     }
+                }
+            }
+            item(key = "appearance") {
+                Card {
+                    OverlaySpinnerPreference(
+                        title = stringResource(R.string.ui_style_label),
+                        items = styleLabels.map { DropdownItem(icon = null, title = it) },
+                        selectedIndex = state.uiStyle.ordinal,
+                        showValue = true,
+                        onSelectedIndexChange = { actions.onUiStyleChanged(UiStyle.entries[it]) },
+                    )
+                    OverlaySpinnerPreference(
+                        title = stringResource(R.string.theme_mode_label),
+                        items = themeLabels.map { DropdownItem(icon = null, title = it) },
+                        selectedIndex = state.themeMode.ordinal,
+                        showValue = true,
+                        onSelectedIndexChange = { actions.onThemeModeChanged(ThemeMode.entries[it]) },
+                    )
+                    SwitchPreference(
+                        checked = state.dynamicColorEnabled,
+                        onCheckedChange = actions::onDynamicColorChanged,
+                        title = stringResource(R.string.dynamic_color_label),
+                    )
                 }
             }
             item(key = "about") {
