@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -62,6 +63,9 @@ internal fun AboutScreen(onBack: () -> Unit) {
         }
     }
     val uriHandler = LocalUriHandler.current
+    val projectLinks = aboutProjectLinks()
+    val originLinks = aboutOriginLinks()
+    val licenseLinks = aboutLicenseLinks()
 
     Scaffold(
         topBar = {
@@ -146,59 +150,33 @@ internal fun AboutScreen(onBack: () -> Unit) {
             item(key = "project-title") {
                 SmallTitle(text = stringResource(R.string.about_project))
             }
-            item(key = "source") {
-                AboutLink(
-                    title = stringResource(R.string.about_source_code),
-                    summary = "github.com/LSPosed/LSPrivilege",
-                    onClick = { uriHandler.openUri("https://github.com/LSPosed/LSPrivilege") },
+            items(projectLinks, key = { it.url }) { link ->
+                AboutLinkRow(
+                    title = link.title,
+                    summary = link.summary,
+                    onClick = { uriHandler.openUri(link.url) },
                 )
             }
             item(key = "origins-title") {
                 SmallTitle(text = stringResource(R.string.about_origins))
             }
-            item(key = "cybermeowfia") {
-                AboutLink("CyberMeowfia", "github.com/NebuSec/CyberMeowfia") {
-                    uriHandler.openUri("https://github.com/NebuSec/CyberMeowfia")
-                }
-            }
-            item(key = "ghostlock-oneplus") {
-                AboutLink("ghostlock-oneplus", "github.com/JoinChang/ghostlock-oneplus") {
-                    uriHandler.openUri("https://github.com/JoinChang/ghostlock-oneplus")
-                }
-            }
-            item(key = "popsicle") {
-                AboutLink("CVE-2026-43499-popsicle", "github.com/x-spy/CVE-2026-43499-popsicle") {
-                    uriHandler.openUri("https://github.com/x-spy/CVE-2026-43499-popsicle")
-                }
+            items(originLinks, key = { it.url }) { link ->
+                AboutLinkRow(
+                    title = link.title,
+                    summary = link.summary,
+                    onClick = { uriHandler.openUri(link.url) },
+                )
             }
 
             item(key = "licenses-title") {
                 SmallTitle(text = stringResource(R.string.about_open_source))
             }
-            item(key = "license") {
-                AboutLink("Apache License 2.0", "github.com/LSPosed/LSPrivilege/LICENSE") {
-                    uriHandler.openUri("https://github.com/LSPosed/LSPrivilege/blob/main/LICENSE")
-                }
-            }
-            item(key = "miuix") {
-                AboutLink("miuix", "github.com/compose-miuix-ui/miuix") {
-                    uriHandler.openUri("https://github.com/compose-miuix-ui/miuix")
-                }
-            }
-            item(key = "shizuku") {
-                AboutLink("Shizuku", "github.com/RikkaApps/Shizuku") {
-                    uriHandler.openUri("https://github.com/RikkaApps/Shizuku")
-                }
-            }
-            item(key = "config") {
-                AboutLink("Typesafe Config", "github.com/lightbend/config") {
-                    uriHandler.openUri("https://github.com/lightbend/config")
-                }
-            }
-            item(key = "compress") {
-                AboutLink("Apache Commons Compress", "commons.apache.org/proper/commons-compress") {
-                    uriHandler.openUri("https://commons.apache.org/proper/commons-compress/")
-                }
+            items(licenseLinks, key = { it.url }) { link ->
+                AboutLinkRow(
+                    title = link.title,
+                    summary = link.summary,
+                    onClick = { uriHandler.openUri(link.url) },
+                )
             }
             item(key = "copyright") {
                 Text(
@@ -223,7 +201,7 @@ internal fun AboutScreen(onBack: () -> Unit) {
 }
 
 @Composable
-private fun AboutLink(title: String, summary: String, onClick: () -> Unit) {
+private fun AboutLinkRow(title: String, summary: String, onClick: () -> Unit) {
     Card(
         modifier = Modifier
             .fillMaxWidth()

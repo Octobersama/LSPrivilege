@@ -36,6 +36,8 @@ import org.lsposed.lsprivilege.BuildConfig
 import org.lsposed.lsprivilege.R
 import org.lsposed.lsprivilege.domain.model.ProfileConfig
 import org.lsposed.lsprivilege.domain.model.ProfileFieldNode
+import org.lsposed.lsprivilege.domain.model.ThemeMode
+import org.lsposed.lsprivilege.domain.model.UiStyle
 import org.lsposed.lsprivilege.domain.model.UserProfileFile
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -65,21 +67,6 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-
-/* Field reference and validation rules live in the repository docs; pick the
- * page matching the system language. */
-private const val ProfileDocsBase =
-    "https://github.com/LSPosed/LSPrivilege/blob/main/docs/kernel_profiles/"
-
-private fun profileDocsUrl(): String =
-    ProfileDocsBase + if (Locale.getDefault().language == "zh") {
-        "PROFILE_SCHEMA_ZH.md"
-    } else {
-        "PROFILE_SCHEMA.md"
-    }
 
 private fun Modifier.preferencePageItem(): Modifier =
     this.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 12.dp)
@@ -149,6 +136,15 @@ internal fun AdvancedScreen(
     actions: LSPrivilegeActions,
 ) {
     val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
+    val styleLabels = listOf(
+        stringResource(R.string.ui_style_miuix),
+        stringResource(R.string.ui_style_material),
+    )
+    val themeLabels = listOf(
+        stringResource(R.string.theme_mode_system),
+        stringResource(R.string.theme_mode_light),
+        stringResource(R.string.theme_mode_dark),
+    )
     Scaffold(
         topBar = {
             TopAppBar(
@@ -175,6 +171,38 @@ internal fun AdvancedScreen(
             contentPadding = pageContentPadding(paddingValues),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            item(key = "appearance") {
+                Card {
+                    OverlaySpinnerPreference(
+                        title = stringResource(R.string.ui_style_label),
+                        summary = stringResource(R.string.ui_style_summary),
+                        items = styleLabels.map { DropdownItem(icon = null, title = it) },
+                        selectedIndex = state.uiStyle.ordinal,
+                        showValue = true,
+                        onSelectedIndexChange = { actions.onUiStyleChanged(UiStyle.entries[it]) },
+                    )
+                    OverlaySpinnerPreference(
+                        title = stringResource(R.string.theme_mode_label),
+                        summary = stringResource(R.string.theme_mode_summary),
+                        items = themeLabels.map { DropdownItem(icon = null, title = it) },
+                        selectedIndex = state.themeMode.ordinal,
+                        showValue = true,
+                        onSelectedIndexChange = { actions.onThemeModeChanged(ThemeMode.entries[it]) },
+                    )
+                    SwitchPreference(
+                        checked = state.dynamicColorEnabled,
+                        onCheckedChange = actions::onDynamicColorChanged,
+                        title = stringResource(R.string.dynamic_color_label),
+                        summary = stringResource(
+                            if (isDynamicColorSupported) {
+                                R.string.dynamic_color_summary
+                            } else {
+                                R.string.dynamic_color_unsupported_summary
+                            },
+                        ),
+                    )
+                }
+            }
             item(key = "forceAttack") {
                 Card {
                     SwitchPreference(
@@ -647,21 +675,6 @@ internal fun UserProfileDetailScreen(
         },
     )
 }
-
-private fun releaseSummary(releases: List<String>): String {
-    if (releases.isEmpty()) return ""
-    val head = releases.take(3).joinToString(", ")
-    return if (releases.size > 3) "$head +${releases.size - 3}" else head
-}
-
-private fun formatFileSize(bytes: Long): String = when {
-    bytes >= 1024 * 1024 -> String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
-    bytes >= 1024 -> String.format(Locale.US, "%.1f KB", bytes / 1024.0)
-    else -> "$bytes B"
-}
-
-private fun formatProfileTime(millis: Long): String =
-    SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(millis))
 
 /** Parameter overrides: general editor, its reset and the advanced submenu. */
 @Composable

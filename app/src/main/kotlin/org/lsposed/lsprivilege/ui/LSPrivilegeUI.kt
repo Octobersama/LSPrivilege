@@ -3,7 +3,6 @@ package org.lsposed.lsprivilege.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -43,7 +42,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -64,6 +62,8 @@ import org.lsposed.lsprivilege.domain.model.CpuPair
 import org.lsposed.lsprivilege.domain.model.ExecutionFieldValue
 import org.lsposed.lsprivilege.domain.model.ProfileFieldNode
 import org.lsposed.lsprivilege.domain.model.ShizukuStatus
+import org.lsposed.lsprivilege.domain.model.ThemeMode
+import org.lsposed.lsprivilege.domain.model.UiStyle
 import org.lsposed.lsprivilege.domain.model.UserProfileFile
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -103,6 +103,9 @@ import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 data class LSPrivilegeUiState(
+    val uiStyle: UiStyle = UiStyle.MIUIX,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val dynamicColorEnabled: Boolean = true,
     val deviceName: String = "",
     val kernelRelease: String = "",
     val socName: String = "",
@@ -231,6 +234,9 @@ interface LSPrivilegeActions {
     fun onRevertProfileEdits()
     fun onOpenAdvanced()
     fun onCloseAdvanced()
+    fun onUiStyleChanged(style: UiStyle)
+    fun onThemeModeChanged(mode: ThemeMode)
+    fun onDynamicColorChanged(enabled: Boolean)
     fun onShowAbout()
     fun onCloseAbout()
     fun onDebugExportChanged(enabled: Boolean)
@@ -309,7 +315,7 @@ internal fun syncNavigationPath(backStack: NavBackStack, desired: List<LSPrivile
     backStack.addAll(desired.drop(common))
 }
 
-private fun closeScreen(screen: LSPrivilegeScreen, actions: LSPrivilegeActions) {
+internal fun closeScreen(screen: LSPrivilegeScreen, actions: LSPrivilegeActions) {
     when (screen) {
         LSPrivilegeScreen.Main -> Unit
         LSPrivilegeScreen.Advanced -> actions.onCloseAdvanced()
@@ -328,9 +334,27 @@ internal fun LSPrivilegeApp(
     state: LSPrivilegeUiState,
     actions: LSPrivilegeActions,
 ) {
+    val darkTheme = isAppInDarkTheme(state.themeMode)
+    when (state.uiStyle) {
+        UiStyle.MIUIX -> MiuixPrivilegeApp(state = state, actions = actions, darkTheme = darkTheme)
+        UiStyle.MATERIAL_EXPRESSIVE ->
+            Md3ePrivilegeApp(state = state, actions = actions, darkTheme = darkTheme)
+    }
+}
+
+@Composable
+private fun MiuixPrivilegeApp(
+    state: LSPrivilegeUiState,
+    actions: LSPrivilegeActions,
+    darkTheme: Boolean,
+) {
     MiuixTheme(
-        colors = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme(),
+        colors = if (darkTheme) darkColorScheme() else lightColorScheme(),
     ) {
+        ApplyAppSystemBars(
+            darkTheme = darkTheme,
+            backgroundColor = if (darkTheme) Color(0xFF0E1319) else Color(0xFFF7F8FA),
+        )
         val desiredPath = navigationPath(state)
         val backStack = remember {
             navBackStackOf(LSPrivilegeScreen.Main).apply { addAll(desiredPath.drop(1)) }
@@ -348,26 +372,17 @@ internal fun LSPrivilegeApp(
                     modifier = Modifier.fillMaxSize(),
                     effects = NavDisplayEffects(cornerClipRadius = rememberNavSystemCornerRadius()),
                     onBack = {
-                        when {
-                            state.executionSheetVisible -> {
-                                if (state.executionSheetDismissible) actions.onCloseExecutionSheet()
-                            }
-
-                            state.overwriteDialogVisible -> actions.onOverwriteDismiss()
-                            state.dialogVisible -> actions.onDialogDismiss()
-                            state.userProfileDeleteTarget != null -> actions.onUserProfileDeleteDismiss()
-                            else -> {
-                                val screen = backStack.lastOrNull() as? LSPrivilegeScreen
-                                if (screen != null && screen != LSPrivilegeScreen.Main) {
-                                    closeScreen(screen, actions)
-                                    backStack.removeAt(backStack.lastIndex)
-                                }
+                        handleAppBack(state, actions) {
+                            val screen = backStack.lastOrNull() as? LSPrivilegeScreen
+                            if (screen != null && screen != LSPrivilegeScreen.Main) {
+                                closeScreen(screen, actions)
+                                backStack.removeAt(backStack.lastIndex)
                             }
                         }
                     },
                 ) {
                     entry<LSPrivilegeScreen.Main>(swipeDismiss = NavSwipeDirection.None) {
-                        MainScreen(state = state, actions = actions)
+                        MainScreen(state = state, actions = actions, darkTheme = darkTheme)
                     }
                     entry<LSPrivilegeScreen.Advanced>(swipeDismiss = swipeBack) {
                         AdvancedScreen(state = state, actions = actions)
@@ -409,6 +424,7 @@ internal fun LSPrivilegeApp(
 private fun MainScreen(
     state: LSPrivilegeUiState,
     actions: LSPrivilegeActions,
+    darkTheme: Boolean,
 ) {
     val scrollBehavior = MiuixScrollBehavior(rememberTopAppBarState())
     Scaffold(
@@ -423,6 +439,7 @@ private fun MainScreen(
         MainContent(
             state = state,
             actions = actions,
+            darkTheme = darkTheme,
             scrollBehavior = scrollBehavior,
             scaffoldPadding = paddingValues,
             modifier = Modifier.fillMaxSize(),
@@ -531,33 +548,12 @@ private fun LSPrivilegeManagerPickerSheet(
                         )
                     }
                 } else {
-                    val visible = state.managerCandidates.filter {
-                        ManagerScanner.isVisibleInPicker(it, state.nonGki, showAll)
-                    }
-                    val selectable = visible.filter {
-                        ManagerScanner.isSelectable(it, state.nonGki)
-                    }
-                    val crossFamily = visible.filterNot {
-                        ManagerScanner.isSelectable(it, state.nonGki)
-                    }
-                    val magisk = selectable.filter {
-                        it.kind == ManagerScanner.Kind.MAGISK
-                    }
-                    val compatible = selectable.filter {
-                        it.kind != ManagerScanner.Kind.MAGISK && it.hasKsud
-                    }
-                    val incompatible = selectable.filter {
-                        it.kind != ManagerScanner.Kind.MAGISK && !it.hasKsud
-                    }
-                    val visibleIncompatible = if (showAll) incompatible else emptyList()
-                    val anyCrossFamily = state.managerCandidates.any {
-                        !ManagerScanner.isSelectable(it, state.nonGki)
-                    }
-                    val anyIncompatible = state.managerCandidates.any {
-                        ManagerScanner.isSelectable(it, state.nonGki) &&
-                            it.kind != ManagerScanner.Kind.MAGISK && !it.hasKsud
-                    }
-                    items(magisk, key = { it.packageName }) { candidate ->
+                    val groups = managerPickerGroups(
+                        candidates = state.managerCandidates,
+                        nonGki = state.nonGki,
+                        showAll = showAll,
+                    )
+                    items(groups.magisk, key = { it.packageName }) { candidate ->
                         ManagerPickerRow(
                             title = candidate.label,
                             subtitle = candidate.packageName,
@@ -565,7 +561,7 @@ private fun LSPrivilegeManagerPickerSheet(
                             selected = state.selectedManagerPackage == candidate.packageName,
                         ) { actions.onManagerSelected(candidate.packageName) }
                     }
-                    items(compatible, key = { it.packageName }) { candidate ->
+                    items(groups.compatible, key = { it.packageName }) { candidate ->
                         ManagerPickerRow(
                             title = candidate.label,
                             subtitle = candidate.packageName,
@@ -573,7 +569,7 @@ private fun LSPrivilegeManagerPickerSheet(
                             selected = state.selectedManagerPackage == candidate.packageName,
                         ) { actions.onManagerSelected(candidate.packageName) }
                     }
-                    items(visibleIncompatible, key = { it.packageName }) { candidate ->
+                    items(groups.visibleIncompatible, key = { it.packageName }) { candidate ->
                         ManagerPickerRow(
                             title = candidate.label,
                             subtitle = stringResource(R.string.manager_no_ksud),
@@ -584,7 +580,7 @@ private fun LSPrivilegeManagerPickerSheet(
                     }
                     /* The other kernel family stays visible under "show all"
                      * with an explicit unsupported note and cannot be picked. */
-                    items(crossFamily, key = { it.packageName }) { candidate ->
+                    items(groups.crossFamily, key = { it.packageName }) { candidate ->
                         val magiskUnsupported = candidate.kind == ManagerScanner.Kind.MAGISK
                         ManagerPickerRow(
                             title = candidate.label,
@@ -601,7 +597,7 @@ private fun LSPrivilegeManagerPickerSheet(
                             enabled = false,
                         ) {}
                     }
-                    if (anyCrossFamily || anyIncompatible) {
+                    if (groups.anyCrossFamily || groups.anyIncompatible) {
                         item {
                             TextButton(
                                 modifier = Modifier
@@ -633,17 +629,7 @@ private fun ManagerPickerRow(
     val context = LocalContext.current
     val pm = context.packageManager
     val imageBitmap = remember(icon) {
-        icon?.let { candidate ->
-            runCatching {
-                val drawable = pm.getApplicationIcon(candidate.packageName)
-                val width = maxOf(drawable.intrinsicWidth, 1)
-                val height = maxOf(drawable.intrinsicHeight, 1)
-                android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888).also { bitmap ->
-                    drawable.setBounds(0, 0, width, height)
-                    drawable.draw(android.graphics.Canvas(bitmap))
-                }
-            }.getOrNull()
-        }?.asImageBitmap()
+        icon?.let { candidate -> loadManagerIcon(pm, candidate.packageName) }
     }
     Row(
         modifier = Modifier
@@ -849,6 +835,7 @@ private fun LSPrivilegeOverwriteDialog(
 private fun MainContent(
     state: LSPrivilegeUiState,
     actions: LSPrivilegeActions,
+    darkTheme: Boolean,
     scrollBehavior: ScrollBehavior,
     scaffoldPadding: PaddingValues,
     modifier: Modifier = Modifier,
@@ -878,6 +865,7 @@ private fun MainContent(
             ControlPanel(
                 state = state,
                 actions = actions,
+                darkTheme = darkTheme,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -1032,6 +1020,7 @@ private fun PostProcessConfirmDialog(
 private fun ControlPanel(
     state: LSPrivilegeUiState,
     actions: LSPrivilegeActions,
+    darkTheme: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
@@ -1041,6 +1030,7 @@ private fun ControlPanel(
             profileValid = state.profileInvalidPaths.isEmpty(),
             shizukuEnabled = state.shizukuEnabled,
             shizukuStatus = state.shizukuStatus,
+            darkTheme = darkTheme,
             onParametersClick = actions::onOpenParameters,
             onShizukuClick = actions::onStatusClick,
             modifier = Modifier.fillMaxWidth(),
@@ -1124,6 +1114,7 @@ private fun ActivationStatusCard(
     profileValid: Boolean,
     shizukuEnabled: Boolean,
     shizukuStatus: ShizukuStatus,
+    darkTheme: Boolean,
     onParametersClick: () -> Unit,
     onShizukuClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -1135,7 +1126,7 @@ private fun ActivationStatusCard(
         ready -> Triple(
             when {
                 MiuixTheme.isDynamicColor -> MiuixTheme.colorScheme.secondaryContainer
-                isSystemInDarkTheme() -> Color(0xFF1A3825)
+                darkTheme -> Color(0xFF1A3825)
                 else -> Color(0xFFDFFAE4)
             },
             R.string.kernel_supported,
@@ -1151,7 +1142,7 @@ private fun ActivationStatusCard(
         else -> Triple(
             when {
                 MiuixTheme.isDynamicColor -> MiuixTheme.colorScheme.tertiaryContainer
-                isSystemInDarkTheme() -> Color(0xFF3E2F1B)
+                darkTheme -> Color(0xFF3E2F1B)
                 else -> Color(0xFFFFF0DB)
             },
             if (!profileValid) R.string.kernel_profile_invalid else R.string.shizuku_label,
@@ -1390,7 +1381,7 @@ private fun LogPanel(
     }
 }
 
-private fun lineColor(color: Int): Color = when (color) {
+internal fun lineColor(color: Int): Color = when (color) {
     0xFFFF6B6B.toInt() -> Color(0xFFFF6B6B)
     0xFF5FD68A.toInt() -> Color(0xFF5FD68A)
     0xFFFFC94D.toInt() -> Color(0xFFFFC94D)

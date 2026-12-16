@@ -17,6 +17,8 @@ import org.lsposed.lsprivilege.domain.model.ParseResult
 import org.lsposed.lsprivilege.domain.model.ProfileConfig
 import org.lsposed.lsprivilege.domain.model.ProfileFieldNode
 import org.lsposed.lsprivilege.domain.model.ShizukuStatus
+import org.lsposed.lsprivilege.domain.model.ThemeMode
+import org.lsposed.lsprivilege.domain.model.UiStyle
 import org.lsposed.lsprivilege.domain.repository.LSPrivilegeRepository
 import org.lsposed.lsprivilege.domain.repository.ProfileConfigController
 import org.lsposed.lsprivilege.domain.usecase.FormatLogUseCase
@@ -97,6 +99,14 @@ class LSPrivilegeViewModel(
     fun initialize() {
         if (initialized) return
         initialized = true
+        val appearance = repository.appearanceSettings()
+        mutableState.update {
+            it.copy(
+                uiStyle = appearance.uiStyle,
+                themeMode = appearance.themeMode,
+                dynamicColorEnabled = appearance.dynamicColorEnabled,
+            )
+        }
         repository.setShizukuStatusListener { refreshAccessStatus() }
         viewModelScope.launch {
             refreshSnapshot()
@@ -215,6 +225,25 @@ class LSPrivilegeViewModel(
                 executionEditing = it.executionEditing + (path to value),
             )
         }
+    }
+
+    /* appearance: hot-swapped shell and theme preferences, persisted immediately. */
+    fun onUiStyleChanged(style: UiStyle) {
+        if (state.value.uiStyle == style) return
+        repository.setUiStyle(style)
+        mutableState.update { it.copy(uiStyle = style) }
+    }
+
+    fun onThemeModeChanged(mode: ThemeMode) {
+        if (state.value.themeMode == mode) return
+        repository.setThemeMode(mode)
+        mutableState.update { it.copy(themeMode = mode) }
+    }
+
+    fun onDynamicColorChanged(enabled: Boolean) {
+        if (state.value.dynamicColorEnabled == enabled) return
+        repository.setDynamicColorEnabled(enabled)
+        mutableState.update { it.copy(dynamicColorEnabled = enabled) }
     }
 
     /* advanced-ui: the merged screen loads its editors and debug prefs. */

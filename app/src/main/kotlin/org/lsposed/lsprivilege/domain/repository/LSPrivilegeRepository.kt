@@ -1,6 +1,7 @@
 package org.lsposed.lsprivilege.domain.repository
 
 import org.lsposed.lsprivilege.data.ManagerScanner
+import org.lsposed.lsprivilege.domain.model.AppearanceSettings
 import org.lsposed.lsprivilege.domain.model.CpuPair
 import org.lsposed.lsprivilege.domain.model.DebugSettings
 import org.lsposed.lsprivilege.domain.model.KernelSnapshot
@@ -9,9 +10,19 @@ import org.lsposed.lsprivilege.domain.model.OffsetImportResult
 import org.lsposed.lsprivilege.domain.model.ParseResult
 import org.lsposed.lsprivilege.domain.model.ProfileConfig
 import org.lsposed.lsprivilege.domain.model.SessionStatus
+import org.lsposed.lsprivilege.domain.model.ThemeMode
+import org.lsposed.lsprivilege.domain.model.UiStyle
 import org.lsposed.lsprivilege.domain.model.UserProfileFile
 
 interface LSPrivilegeRepository {
+    fun appearanceSettings(): AppearanceSettings
+
+    fun setUiStyle(style: UiStyle)
+
+    fun setThemeMode(mode: ThemeMode)
+
+    fun setDynamicColorEnabled(enabled: Boolean)
+
     suspend fun snapshot(): KernelSnapshot
 
     fun selectCpuPair(index: Int)

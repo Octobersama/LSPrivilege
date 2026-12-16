@@ -288,4 +288,17 @@ Substituí-los pelos novos valores?"</string>
     <string name="post_process_run_now">Executar agora</string>
     <string name="force_post_process_label">Forçar pós-processamento</string>
     <string name="force_post_process_summary">Após cada execução bem-sucedida, reinicie para aplicar o pós-processamento mesmo sem detecção de Zygisk/LSPosed.</string>
+    <string name="appearance_section">Aparência</string>
+    <string name="ui_style_label">Estilo da interface</string>
+    <string name="ui_style_summary">Alterne entre Miuix e Material 3 Expressive sem reiniciar</string>
+    <string name="ui_style_miuix">Miuix</string>
+    <string name="ui_style_material">Material 3 Expressive</string>
+    <string name="theme_mode_label">Tema</string>
+    <string name="theme_mode_summary">Siga o sistema ou force o modo claro ou escuro</string>
+    <string name="theme_mode_system">Seguir o sistema</string>
+    <string name="theme_mode_light">Claro</string>
+    <string name="theme_mode_dark">Escuro</string>
+    <string name="dynamic_color_label">Cor dinâmica do papel de parede</string>
+    <string name="dynamic_color_summary">Gere a paleta do Material 3 Expressive a partir do papel de parede</string>
+    <string name="dynamic_color_unsupported_summary">Requer Android 12 ou mais recente; usando a paleta interna do Material 3</string>
 </resources>

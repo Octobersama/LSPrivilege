@@ -288,4 +288,17 @@
     <string name="post_process_run_now">نفّذ الآن</string>
     <string name="force_post_process_label">فرض المعالجة اللاحقة</string>
     <string name="force_post_process_summary">بعد كل تنفيذ ناجح، أعد التشغيل لتطبيق المعالجة اللاحقة حتى لو كان اكتشاف Zygisk/LSPosed فارغًا أو غير نشط.</string>
+    <string name="appearance_section">المظهر</string>
+    <string name="ui_style_label">نمط الواجهة</string>
+    <string name="ui_style_summary">التبديل بين Miuix وMaterial 3 Expressive دون إعادة التشغيل</string>
+    <string name="ui_style_miuix">Miuix</string>
+    <string name="ui_style_material">Material 3 Expressive</string>
+    <string name="theme_mode_label">السمة</string>
+    <string name="theme_mode_summary">اتبع النظام أو اختر السمة الفاتحة أو الداكنة</string>
+    <string name="theme_mode_system">اتباع النظام</string>
+    <string name="theme_mode_light">فاتح</string>
+    <string name="theme_mode_dark">داكن</string>
+    <string name="dynamic_color_label">ألوان الخلفية الديناميكية</string>
+    <string name="dynamic_color_summary">إنشاء لوحة Material 3 Expressive من خلفية الشاشة</string>
+    <string name="dynamic_color_unsupported_summary">يتطلب Android 12 أو أحدث؛ يتم استخدام لوحة Material 3 المضمنة</string>
 </resources>

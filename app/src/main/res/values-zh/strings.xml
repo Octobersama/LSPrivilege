@@ -285,4 +285,17 @@
     <string name="post_process_run_now">立即执行</string>
     <string name="force_post_process_label">强制执行后处理</string>
     <string name="force_post_process_summary">每次成功执行后，即使未检测到或未启用 Zygisk/LSPosed，也执行后处理重启。</string>
+    <string name="appearance_section">外观</string>
+    <string name="ui_style_label">界面风格</string>
+    <string name="ui_style_summary">在 Miuix 与 Material 3 Expressive 之间切换，无需重启</string>
+    <string name="ui_style_miuix">Miuix</string>
+    <string name="ui_style_material">Material 3 Expressive</string>
+    <string name="theme_mode_label">主题</string>
+    <string name="theme_mode_summary">跟随系统，或强制使用浅色/深色</string>
+    <string name="theme_mode_system">跟随系统</string>
+    <string name="theme_mode_light">浅色</string>
+    <string name="theme_mode_dark">深色</string>
+    <string name="dynamic_color_label">壁纸动态取色</string>
+    <string name="dynamic_color_summary">使用壁纸颜色生成 Material 3 Expressive 配色</string>
+    <string name="dynamic_color_unsupported_summary">需要 Android 12 或更高版本，当前使用内置 Material 3 配色</string>
 </resources>

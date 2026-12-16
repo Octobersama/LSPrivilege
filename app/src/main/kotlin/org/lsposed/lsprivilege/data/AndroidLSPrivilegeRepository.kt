@@ -10,6 +10,7 @@ import androidx.core.net.toUri
 import org.lsposed.lsprivilege.BuildConfig
 import org.lsposed.lsprivilege.BuildInfo
 import org.lsposed.lsprivilege.data.ManagerScanner
+import org.lsposed.lsprivilege.domain.model.AppearanceSettings
 import org.lsposed.lsprivilege.domain.model.CpuPair
 import org.lsposed.lsprivilege.domain.model.DebugSettings
 import org.lsposed.lsprivilege.domain.model.KernelSnapshot
@@ -19,6 +20,8 @@ import org.lsposed.lsprivilege.domain.model.OffsetImportResult
 import org.lsposed.lsprivilege.domain.model.ParseResult
 import org.lsposed.lsprivilege.domain.model.ProfileConfig
 import org.lsposed.lsprivilege.domain.model.SessionStatus
+import org.lsposed.lsprivilege.domain.model.ThemeMode
+import org.lsposed.lsprivilege.domain.model.UiStyle
 import org.lsposed.lsprivilege.domain.model.UserProfileFile
 import org.lsposed.lsprivilege.domain.repository.LSPrivilegeRepository
 import org.lsposed.lsprivilege.domain.repository.ProfileConfigController
@@ -75,6 +78,7 @@ class AndroidLSPrivilegeRepository(context: Context) : LSPrivilegeRepository {
     private val filesDir: File = appContext.filesDir
     private val preferences get() =
         appContext.getSharedPreferences("lsprivilege_prefs", Context.MODE_PRIVATE)
+    private val appearanceStore = AppearanceSettingsStore(preferences)
     private val offsetsFile get() = File(filesDir, OffsetsFileName)
     private val builtinProfiles = BuiltinProfileCatalog(appContext)
     private val assetConfigLoader = AssetConfigLoader(appContext)
@@ -149,6 +153,15 @@ class AndroidLSPrivilegeRepository(context: Context) : LSPrivilegeRepository {
         deepMergeValues(all.mutableChild(release), overrides)
         preferences.edit { putString(PrefDebugProfileOverrides, HoconSupport.render(all)) }
     }
+
+    override fun appearanceSettings(): AppearanceSettings = appearanceStore.load()
+
+    override fun setUiStyle(style: UiStyle) = appearanceStore.setUiStyle(style)
+
+    override fun setThemeMode(mode: ThemeMode) = appearanceStore.setThemeMode(mode)
+
+    override fun setDynamicColorEnabled(enabled: Boolean) =
+        appearanceStore.setDynamicColorEnabled(enabled)
 
     override suspend fun snapshot(): KernelSnapshot {
         val release = System.getProperty("os.version", "unknown").orEmpty()

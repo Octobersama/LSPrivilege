@@ -285,4 +285,17 @@
     <string name="post_process_run_now">Run now</string>
     <string name="force_post_process_label">Force post-processing</string>
     <string name="force_post_process_summary">After every successful run, run the post-processing restart even when Zygisk/LSPosed detection is empty or inactive.</string>
+    <string name="appearance_section">Appearance</string>
+    <string name="ui_style_label">UI style</string>
+    <string name="ui_style_summary">Switch between Miuix and Material 3 Expressive without restarting</string>
+    <string name="ui_style_miuix">Miuix</string>
+    <string name="ui_style_material">Material 3 Expressive</string>
+    <string name="theme_mode_label">Theme</string>
+    <string name="theme_mode_summary">Follow the system or force light or dark</string>
+    <string name="theme_mode_system">Follow system</string>
+    <string name="theme_mode_light">Light</string>
+    <string name="theme_mode_dark">Dark</string>
+    <string name="dynamic_color_label">Wallpaper dynamic color</string>
+    <string name="dynamic_color_summary">Build the Material 3 Expressive palette from your wallpaper</string>
+    <string name="dynamic_color_unsupported_summary">Requires Android 12 or newer; using the built-in Material 3 palette</string>
 </resources>

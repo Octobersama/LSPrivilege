@@ -6,7 +6,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.DocumentsContract
-import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -22,6 +21,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import org.lsposed.lsprivilege.LSPrivilegeApplication
 import org.lsposed.lsprivilege.R
+import org.lsposed.lsprivilege.domain.model.ThemeMode
+import org.lsposed.lsprivilege.domain.model.UiStyle
 
 class MainActivity : ComponentActivity() {
     private val viewModel by viewModels<LSPrivilegeViewModel> {
@@ -71,7 +72,6 @@ class MainActivity : ComponentActivity() {
         setContent {
             LSPrivilegeRoute(viewModel, ::handleEffect)
         }
-        setupSystemBars()
     }
 
     override fun onResume() {
@@ -131,25 +131,6 @@ class MainActivity : ComponentActivity() {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         startActivity(Intent.createChooser(intent, getString(R.string.export_share)))
-    }
-
-    private fun setupSystemBars() {
-        val controller = window.decorView.windowInsetsController ?: return
-        val lightStatus = if (resources.getBoolean(R.bool.window_light_status_bar)) {
-            WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-        } else {
-            0
-        }
-        val lightNavigation = if (resources.getBoolean(R.bool.window_light_navigation_bar)) {
-            WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-        } else {
-            0
-        }
-        controller.setSystemBarsAppearance(
-            lightStatus or lightNavigation,
-            WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                    WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
-        )
     }
 
     private companion object {
@@ -214,6 +195,11 @@ private fun LSPrivilegeRoute(
             override fun onRevertProfileEdits() = viewModel.onRevertProfileEdits()
             override fun onOpenAdvanced() = viewModel.onOpenAdvanced()
             override fun onCloseAdvanced() = viewModel.onCloseAdvanced()
+            override fun onUiStyleChanged(style: UiStyle) = viewModel.onUiStyleChanged(style)
+            override fun onThemeModeChanged(mode: ThemeMode) = viewModel.onThemeModeChanged(mode)
+            override fun onDynamicColorChanged(enabled: Boolean) =
+                viewModel.onDynamicColorChanged(enabled)
+
             override fun onShowAbout() = viewModel.onShowAbout()
             override fun onCloseAbout() = viewModel.onCloseAbout()
             override fun onDebugExportChanged(enabled: Boolean) = viewModel.onDebugExportChanged(enabled)
