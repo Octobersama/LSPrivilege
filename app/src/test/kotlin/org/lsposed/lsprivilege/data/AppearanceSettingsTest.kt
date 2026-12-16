@@ -24,10 +24,10 @@ class AppearanceSettingsTest {
     private val store = AppearanceSettingsStore(preferences)
 
     @Test
-    fun defaultsKeepMiuixSystemThemeAndDynamicColor() {
+    fun defaultsUseMaterialSystemThemeAndDynamicColor() {
         assertEquals(
             AppearanceSettings(
-                uiStyle = UiStyle.MIUIX,
+                uiStyle = UiStyle.MATERIAL_EXPRESSIVE,
                 themeMode = ThemeMode.SYSTEM,
                 dynamicColorEnabled = true,
             ),
@@ -59,7 +59,7 @@ class AppearanceSettingsTest {
 
         val loaded = store.load()
 
-        assertEquals(UiStyle.MIUIX, loaded.uiStyle)
+        assertEquals(UiStyle.MATERIAL_EXPRESSIVE, loaded.uiStyle)
         assertEquals(ThemeMode.SYSTEM, loaded.themeMode)
     }
 

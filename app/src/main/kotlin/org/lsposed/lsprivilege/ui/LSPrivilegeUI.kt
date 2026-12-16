@@ -103,7 +103,7 @@ import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 data class LSPrivilegeUiState(
-    val uiStyle: UiStyle = UiStyle.MIUIX,
+    val uiStyle: UiStyle = UiStyle.MATERIAL_EXPRESSIVE,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColorEnabled: Boolean = true,
     val deviceName: String = "",

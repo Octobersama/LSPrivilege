@@ -275,3 +275,9 @@ Results:
 - Android 17 `00020159N000284`: 30 fps frame review of `Parameters → Advanced` confirms the page scales around a right-biased pivot without horizontal sliding, the `Advanced` parent is revealed around the card, the shrink is visibly faster initially and slows toward the end, and the 300 ms release continues from the current scale with no reset/snap; only a narrow strip remains before a natural removal. Independent visual review found no glitches. The refreshed component screenshots (Main/Advanced/Parameters) also passed with no high/medium defects.
 - API 30 `82c9e320`: final APK installed and Main launches normally; per the earlier `wide2` observation, API 30 is not claimed as a system-predictive smooth-settle verification.
 - `README.md` / `README_ZH.md` retain BakaSU and SukiSU Ultra / Nova under the separate interaction/animation reference list. No new A17 incident occurred; all navigation used hierarchy-validated targets excluding Execute.
+
+## Material becomes the default UI style (2026-12-17)
+
+- `UiStyle.fromPreference`, `AppearanceSettings.uiStyle`, and `LSPrivilegeUiState.uiStyle` now default to `MATERIAL_EXPRESSIVE`; existing installs that explicitly stored `miuix` keep Miuix.
+- `AppearanceSettingsTest` now asserts Material, system theme, and dynamic color on fresh defaults and unknown-value fallback.
+- This supersedes the earlier “Miuix remains default” plan statements. Both usable devices keep their persisted Material selection after upgrade.

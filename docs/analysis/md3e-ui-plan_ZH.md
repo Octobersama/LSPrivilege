@@ -275,3 +275,9 @@ LSPrivilegeApp（主题 + 系统栏）
 - Android 17 `00020159N000284`：`Parameters → Advanced` 的 30fps 帧复核确认页面围绕偏右 pivot 缩放而非横向滑动，父页面在卡片四周露出；缩小过程明显先快后慢；300 ms 松手收尾从当前缩放继续，无复位/跳变，仅剩窄条后自然移除。独立视觉复核未发现 glitch。Main/Advanced/Parameters 的组件截图也通过，无高/中等级缺陷。
 - API 30 `82c9e320`：已安装最终 APK 并可正常启动；结合先前 `wide2` 观察，不将 API 30 视为系统预测式平滑收尾的验证。
 - `README.md` / `README_ZH.md` 保留 BakaSU 与 SukiSU Ultra / Nova 在独立交互与动画参考列表。本轮 A17 无新事故；所有导航均使用排除“执行”的层级校验目标。
+
+## Material 成为默认 UI 风格（2026-12-17）
+
+- `UiStyle.fromPreference`、`AppearanceSettings.uiStyle` 与 `LSPrivilegeUiState.uiStyle` 现默认 `MATERIAL_EXPRESSIVE`；显式保存过 `miuix` 的既有安装仍保留 Miuix。
+- `AppearanceSettingsTest` 断言全新默认值与未知值回退均为 Material、跟随系统、动态取色开启。
+- 本节取代早期“Miuix 保持默认”的计划说明；两台可用设备升级后会保留已保存的 Material 选择。

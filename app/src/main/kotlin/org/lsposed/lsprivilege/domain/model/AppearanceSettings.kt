@@ -1,13 +1,13 @@
 package org.lsposed.lsprivilege.domain.model
 
-/** Frontend design system; Miuix remains the default for existing installs. */
+/** Frontend design system; Material is the default while persisted Miuix choices remain honored. */
 enum class UiStyle(val preferenceValue: String) {
     MIUIX("miuix"),
     MATERIAL_EXPRESSIVE("material_expressive");
 
     companion object {
         fun fromPreference(value: String?): UiStyle =
-            entries.firstOrNull { it.preferenceValue == value } ?: MIUIX
+            entries.firstOrNull { it.preferenceValue == value } ?: MATERIAL_EXPRESSIVE
     }
 }
 
@@ -30,7 +30,7 @@ enum class ThemeMode(val preferenceValue: String) {
 }
 
 data class AppearanceSettings(
-    val uiStyle: UiStyle = UiStyle.MIUIX,
+    val uiStyle: UiStyle = UiStyle.MATERIAL_EXPRESSIVE,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColorEnabled: Boolean = true,
 )
