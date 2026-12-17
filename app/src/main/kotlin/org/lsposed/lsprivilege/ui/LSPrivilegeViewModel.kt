@@ -174,16 +174,8 @@ class LSPrivilegeViewModel(
         }
     }
 
-    /** Avoids emitting an equal state during/after a navigation transition. */
-    private fun updateStateIfChanged(transform: (LSPrivilegeUiState) -> LSPrivilegeUiState) {
-        mutableState.update { current ->
-            val next = transform(current)
-            if (next == current) current else next
-        }
-    }
-
     private fun applyExecutionConfig(config: ProfileConfig, preserveEditing: Boolean) {
-        updateStateIfChanged { state ->
+        mutableState.update { state ->
             state.copy(
                 executionRelease = config.release,
                 executionHasProfile = config.hasProfile,
@@ -257,20 +249,12 @@ class LSPrivilegeViewModel(
     /* advanced-ui: the merged screen loads its editors and debug prefs. */
     fun onOpenAdvanced() {
         mutableState.update {
-            it.copy(
-                advancedScreenVisible = true,
-                aboutVisible = false,
-                parametersVisible = false,
-                loadConfigVisible = false,
-                builtinScreenVisible = false,
-                profileOverrideVisible = false,
-                advancedOverrideVisible = false,
-            )
+            it.copy(navigation = navigationPathFor(LSPrivilegeScreen.Advanced))
         }
         loadExecutionProfile()
         viewModelScope.launch(Dispatchers.IO) {
             val settings = repository.debugSettings()
-            updateStateIfChanged {
+            mutableState.update {
                 it.copy(
                     debugExportEnabled = settings.exportEnabled,
                     debugExportLocation = settings.exportLocation,
@@ -282,70 +266,47 @@ class LSPrivilegeViewModel(
 
     fun onCloseAdvanced() {
         mutableState.update {
-            it.copy(
-                advancedScreenVisible = false,
-                aboutVisible = false,
-                parametersVisible = false,
-                loadConfigVisible = false,
-                builtinScreenVisible = false,
-                profileOverrideVisible = false,
-                advancedOverrideVisible = false,
-            )
+            it.copy(navigation = navigationPathAfterClosing(it.navigation, LSPrivilegeScreen.Advanced))
         }
     }
 
     fun onOpenParameters() {
         mutableState.update {
-            it.copy(
-                advancedScreenVisible = true,
-                parametersVisible = true,
-                loadConfigVisible = false,
-                builtinScreenVisible = false,
-                profileOverrideVisible = false,
-                advancedOverrideVisible = false,
-            )
+            it.copy(navigation = navigationPathFor(LSPrivilegeScreen.Parameters))
         }
         loadExecutionProfile()
     }
 
     fun onCloseParameters() {
         mutableState.update {
-            it.copy(
-                parametersVisible = false,
-                loadConfigVisible = false,
-                builtinScreenVisible = false,
-                profileOverrideVisible = false,
-                advancedOverrideVisible = false,
-            )
+            it.copy(navigation = navigationPathAfterClosing(it.navigation, LSPrivilegeScreen.Parameters))
         }
     }
 
     /** Opens the configuration-loading screen and refreshes the stored list. */
     fun onOpenLoadConfig() {
         mutableState.update {
-            it.copy(
-                loadConfigVisible = true,
-                builtinScreenVisible = false,
-                userProfileDetail = null,
-                profileOverrideVisible = false,
-                advancedOverrideVisible = false,
-            )
+            it.copy(navigation = navigationPathFor(LSPrivilegeScreen.LoadConfig))
         }
         viewModelScope.launch(Dispatchers.IO) { refreshUserProfiles() }
     }
 
     fun onCloseLoadConfig() {
         mutableState.update {
-            it.copy(loadConfigVisible = false, builtinScreenVisible = false, userProfileDetail = null)
+            it.copy(navigation = navigationPathAfterClosing(it.navigation, LSPrivilegeScreen.LoadConfig))
         }
     }
 
     fun onOpenUserProfileDetail(name: String) {
-        mutableState.update { it.copy(userProfileDetail = name, builtinScreenVisible = false) }
+        mutableState.update {
+            it.copy(navigation = navigationPathFor(LSPrivilegeScreen.UserProfileDetail(name)))
+        }
     }
 
     fun onCloseUserProfileDetail() {
-        mutableState.update { it.copy(userProfileDetail = null) }
+        mutableState.update {
+            it.copy(navigation = navigationPathWithoutDetail(it.navigation))
+        }
     }
 
     /** Loads a stored document into the imported layer. */
@@ -414,11 +375,11 @@ class LSPrivilegeViewModel(
                         } else {
                             state.activeUserProfile
                         },
-                        userProfileDetail = if (state.userProfileDetail == name) {
-                            renamed
-                        } else {
-                            state.userProfileDetail
-                        },
+                        navigation = navigationPathWithRenamedDetail(
+                            state.navigation,
+                            name,
+                            renamed,
+                        ),
                     )
                 }
             }
@@ -471,7 +432,7 @@ class LSPrivilegeViewModel(
                 mutableState.update { current ->
                     current.copy(
                         activeUserProfile = current.activeUserProfile?.takeIf { it != name },
-                        userProfileDetail = current.userProfileDetail?.takeIf { it != name },
+                        navigation = navigationPathWithoutDetail(current.navigation, name),
                     )
                 }
                 refreshSnapshot()
@@ -489,11 +450,13 @@ class LSPrivilegeViewModel(
     }
 
     fun onShowAbout() {
-        mutableState.update { it.copy(aboutVisible = true) }
+        mutableState.update { it.copy(navigation = navigationPathFor(LSPrivilegeScreen.About)) }
     }
 
     fun onCloseAbout() {
-        mutableState.update { it.copy(aboutVisible = false) }
+        mutableState.update {
+            it.copy(navigation = navigationPathAfterClosing(it.navigation, LSPrivilegeScreen.About))
+        }
     }
 
     fun onDebugExportChanged(enabled: Boolean) {
@@ -566,6 +529,7 @@ class LSPrivilegeViewModel(
     }
 
     private fun openEditSession(name: String?, fromDetail: Boolean) {
+        val originNavigation = state.value.navigation
         viewModelScope.launch(Dispatchers.IO) {
             val config = runCatching { repository.beginEditSession(name) }.getOrNull()
             if (config == null) {
@@ -574,14 +538,14 @@ class LSPrivilegeViewModel(
             }
             applyExecutionConfig(config, preserveEditing = false)
             applyAdvancedConfig(config, preserveEditing = false)
-            mutableState.update {
-                it.copy(
-                    builtinScreenVisible = false,
-                    advancedOverrideVisible = false,
-                    profileOverrideVisible = true,
+            mutableState.update { current ->
+                current.copy(
+                    navigation = navigationPathAfterEditSessionReady(
+                        current = current.navigation,
+                        origin = originNavigation,
+                        fromDetail = fromDetail,
+                    ),
                     editTargetName = name,
-                    userProfileDetail = if (fromDetail) it.userProfileDetail else null,
-                    loadConfigVisible = if (fromDetail) it.loadConfigVisible else false,
                 )
             }
         }
@@ -712,7 +676,9 @@ class LSPrivilegeViewModel(
     /** Opens the builtin picker; overrides stay keyed to the device kernel. */
     fun onOpenBuiltinProfiles() {
         val snapshot = kernelSnapshot ?: return
-        mutableState.update { it.copy(builtinScreenVisible = true) }
+        mutableState.update {
+            it.copy(navigation = navigationPathFor(LSPrivilegeScreen.Builtin))
+        }
         viewModelScope.launch(Dispatchers.IO) {
             val releases = runCatching { profileController.builtinReleases() }
                 .getOrDefault(emptyList())
@@ -740,7 +706,9 @@ class LSPrivilegeViewModel(
     }
 
     fun onCloseBuiltinProfiles() {
-        mutableState.update { it.copy(builtinScreenVisible = false) }
+        mutableState.update {
+            it.copy(navigation = navigationPathAfterClosing(it.navigation, LSPrivilegeScreen.Builtin))
+        }
     }
 
     fun onSelectBuiltinProfile(release: String?) {
@@ -800,20 +768,31 @@ class LSPrivilegeViewModel(
         repository.endEditSession()
         mutableState.update {
             it.copy(
-                profileOverrideVisible = false,
-                advancedOverrideVisible = false,
+                navigation = navigationPathAfterClosing(
+                    it.navigation,
+                    LSPrivilegeScreen.ProfileOverride,
+                ),
                 editTargetName = null,
             )
         }
     }
 
     fun onOpenAdvancedOverrides() {
-        mutableState.update { it.copy(advancedOverrideVisible = true) }
+        mutableState.update {
+            it.copy(navigation = navigationPathForAdvancedOverride(it.navigation))
+        }
         loadEditSession()
     }
 
     fun onCloseAdvancedOverrides() {
-        mutableState.update { it.copy(advancedOverrideVisible = false) }
+        mutableState.update {
+            it.copy(
+                navigation = navigationPathAfterClosing(
+                    it.navigation,
+                    LSPrivilegeScreen.AdvancedOverride,
+                ),
+            )
+        }
     }
 
     /** Advanced edits are draft-only; saving the session commits them. */
@@ -826,7 +805,7 @@ class LSPrivilegeViewModel(
     }
 
     private fun applyAdvancedConfig(config: ProfileConfig, preserveEditing: Boolean) {
-        updateStateIfChanged { state ->
+        mutableState.update { state ->
             state.copy(
                 profileOverrideRelease = config.release,
                 profileOverrideRoots = config.roots,

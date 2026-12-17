@@ -62,13 +62,13 @@ AppearanceSettingsStore <-> AndroidLSPrivilegeRepository <-> LSPrivilegeViewMode
                                                                     |
                                                                     v
 LSPrivilegeApp (theme + system bars)
-  ├─ UiStyle.MIUIX              -> MiuixTheme -> Miuix NavDisplay / screens / overlays
-  └─ UiStyle.MATERIAL_EXPRESSIVE -> MaterialExpressiveTheme -> AnimatedContent(path) / MD3E screens / overlays
+  ├─ UiStyle.MIUIX              -> MiuixTheme -> LSPrivilegeNavHost (Miuix transition) / Miuix screens / overlays
+  └─ UiStyle.MATERIAL_EXPRESSIVE -> MaterialExpressiveTheme -> LSPrivilegeNavHost (MD3E transition) / MD3E screens / overlays
 ```
 
 Invariants:
 
-- `LSPrivilegeUiState` and `navigationPath(state)` remain the only navigation authority.
+- `LSPrivilegeUiState.navigation` (`navigationPath(state)`) is the only navigation authority.
 - Changing UI style preserves the current screen path and all ViewModel state.
 - Initial-pass defaults were `UiStyle.MIUIX`, `ThemeMode.SYSTEM`, `dynamicColorEnabled = true`; the final rule is missing/unknown `ui_style` → `MATERIAL_EXPRESSIVE`, explicit persisted `miuix` → `MIUIX`, `ThemeMode.SYSTEM`, `dynamicColorEnabled = true`.
 - On API < 31 or when dynamic color is disabled, MD3E selects the compiled static scheme; no crash or missing-color path.
@@ -321,8 +321,8 @@ Affected files and behavior:
 
 - `Md3eNavTransition.kt`: implement the push locally instead of calling `NavTransitions.MiuixDefault`, keeping only the NavDisplay runtime. The local push uses a full-width incoming slide, 25% covered-page parallax, slight covered-page alpha, and a dedicated `Md3ePushMotion` with the Material 3 enter-screen spec: 400 ms emphasized-decelerate (`CubicBezierEasing(0.05, 0.7, 0.1, 1)`). Keep the existing `Md3ePopTransition` scale/predictive-back implementation, scrim, and effects unchanged.
 - `Md3eComponents.kt`: remove the generic `animateContentSize()` from all groups so the first layout of the incoming page does not schedule extra size animations; list rows keep their direct 2dp gaps and shape transitions.
-- `Md3eApp.kt`: primary navigation actions update the NavDisplay back stack immediately before delegating to the ViewModel, and the state-derived path is synchronized in `SideEffect`. The state-derived path remains the final authority; the immediate update removes one composition/effect hop from tap→transition. Deferred secondary-page bodies with `rememberContentReady` were prototyped and rejected: frame inspection showed the page body visibly blank during the slide, followed by a second content fade. The shipping implementation keeps content visible throughout the slide, matching BakaSU's lighter entries.
-- `LSPrivilegeViewModel.kt`: `updateStateIfChanged` suppresses equal state emissions from the asynchronous profile/debug refreshes, so opening Advanced does not force an extra whole-screen recomposition when the loaded data is unchanged.
+- `LSPrivilegeNavigation.kt` and `LSPrivilegeNavHost.kt`: `LSPrivilegeUiState.navigation` is the typed screen stack; `LSPrivilegeNavigationActions` runs each navigation action and then synchronizes the back stack from the resulting state, removing one composition/effect hop without duplicating parent-path literals. One shared `LSPrivilegeNavHost` owns the entry list and back flow for both shells. Deferred secondary-page bodies with `rememberContentReady` were prototyped and rejected: frame inspection showed the page body visibly blank during the slide, followed by a second content fade. The shipping implementation keeps content visible throughout the slide, matching BakaSU's lighter entries.
+- `LSPrivilegeViewModel.kt`: asynchronous profile/debug refreshes use `MutableStateFlow.update` directly; StateFlow already coalesces equal values. The redundant `updateStateIfChanged` helper was removed in the maintainability remediation.
 - No navigation semantics, persistence, strings, Miuix visual components, or native changes.
 
 Explicit preservation: predictive-back scale geometry, pop/commit settling, and Miuix navigation remain untouched.
@@ -339,3 +339,18 @@ Results:
 - Debug-build frame stats for the same tap showed several janky frames and 95th/99th percentiles up to 150 ms. Release (R8-optimized) runs on Android 17 varied between 1 janky frame (1.28%, 50th 9 ms / 90th 12 ms / 95th 14 ms / 99th 25 ms) and 3 janky frames (3.95%, 99th 101 ms). A release `Advanced → About` comparison measured 3 janky frames with 99th 65 ms, so the equality guard helps avoid redundant async refreshes but does not remove the first-composition tail entirely. The recording shows a continuous full-width slide with the incoming content visible and no blank body, jump, stall, or white flash. The 400 ms emphasized-decelerate push was judged smoother than the earlier 300 ms slide. Recording is variable-rate, so sub-frame smoothness is not claimed.
 - API 30 `82c9e320`: the release APK opened Advanced and returned normally; the same platform-independent NavDisplay transition is used.
 - Final release APK `versionCode=701` is installed on both devices (`lastUpdateTime` 2026-12-17 12:58); both are left in Main, Material/system theme, with existing settings preserved. Predictive-back geometry, pop settling, scrim, and effects were not changed.
+
+## Post-process bottom sheet and card palette (2026-12-17)
+
+**Motivation and scope (M-level):** the MD3E post-process countdown/confirm actions used centered `AlertDialog`s unlike the requested bottom-sheet interaction, and the `tertiaryContainer` card clashed with its `primary` filled button. Affected files: `ui/Md3eConfirmDialogs.kt` and `ui/Md3eMainScreen.kt`; no state, actions, strings, navigation, persistence, or native code changes.
+
+- **Behavior difference:** `Md3ePostProcessCountdownDialog` and `Md3ePostProcessConfirmDialog` now share `Md3ePostProcessSheet`: a `ModalBottomSheet` with drag handle, `extraLarge` shape, `surfaceContainerHigh`, title/body, cancel text button, and filled confirm button. Dismiss/confirm callbacks, labels, and countdown updates are unchanged. `Md3eOverwriteDialog` remains an `AlertDialog`.
+- `Md3ePostProcessCard` uses `primaryContainer` / `onPrimaryContainer` instead of `tertiaryContainer`, so its filled primary button and surface share the same color family.
+- **Verification plan:** run `gradlew.bat :app:testDebugUnitTest :app:assembleDebug` and `:app:lintDebug`; post-process dialogs require an exploit run to trigger and are not opened on a device. Result: tests/build succeed; lint keeps the 7 pre-existing baseline findings with no changed-scope findings.
+
+## Bottom dialog sheets for generic dialogs (2026-12-17)
+
+**Motivation and scope (M-level):** Miuix presents its `OverlayDialog`-based parse/input/notice/list, overwrite, profile-delete, and post-process dialogs as phone bottom dialogs. MD3E still used centered `AlertDialog`/`Dialog` shells for most of them. Affected files: `ui/Md3eComponents.kt`, `ui/Md3eGenericDialogs.kt`, `ui/Md3eConfirmDialogs.kt`, `ui/Md3eParametersScreens.kt`. No state, actions, strings, navigation, persistence, or native changes.
+
+- **Behavior difference:** `Md3eDialogSheet` (shared `ModalBottomSheet` with drag handle, `extraLarge` shape, `surfaceContainerHigh`, title, IME padding) replaces `Md3eAlertDialog` and the custom list `Dialog`. It is used by generic LIST/INPUT/CONFIRM/NOTICE dialogs (including OTA URL and local-image parsing), overwrite confirmation, profile-delete confirmation, and post-process countdown/confirm. `Md3eSheetButtons` standardizes cancel + filled confirm; NOTICE keeps the optional guide action and dismiss; profile delete keeps its destructive text action. Execution log and manager picker already used bottom sheets.
+- **Verification:** `gradlew.bat :app:testDebugUnitTest :app:assembleRelease` succeeds; `:app:lintDebug` retains the 7 pre-existing baseline findings with no changed-scope findings. A17 release smoke opened LoadConfig -> `解析完整包链接` and confirmed the bottom sheet shows title `完整包链接`, input hint, cancel, and `开始解析`. Release `versionCode=702` is installed on both devices; post-process, overwrite, and profile-delete sheets require triggering exploit/write/delete flows and were not opened on device.
