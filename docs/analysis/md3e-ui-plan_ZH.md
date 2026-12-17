@@ -281,3 +281,61 @@ LSPrivilegeApp（主题 + 系统栏）
 - `UiStyle.fromPreference`、`AppearanceSettings.uiStyle` 与 `LSPrivilegeUiState.uiStyle` 现默认 `MATERIAL_EXPRESSIVE`；显式保存过 `miuix` 的既有安装仍保留 Miuix。
 - `AppearanceSettingsTest` 断言全新默认值与未知值回退均为 Material、跟随系统、动态取色开启。
 - 本节取代早期“Miuix 保持默认”的计划说明；两台可用设备升级后会保留已保存的 Material 选择。
+
+## MD3E 视觉层级与组件细化（2026-12-17）
+
+动机：对当前 MD3E 页面做完整审查后发现：首页顶栏重复显示设备信息卡片里已有的内核版本；长内核版本被放进了单行副标题；设置分组是带传统分隔线、圆角几乎相同的大卡片；分组标题与内容的距离偏松；多行说明旁的前置/尾部控件与标题垂直居中对齐；禁用的动态取色开关几乎不可读；设备信息与控制行的文字列未对齐；加载配置页“已保存的配置”标题误盖在内置配置行上方；关于页头部留白过大且链接层级偏弱；参数页多个独立导航卡片形状重复。
+
+涉及文件与行为：
+
+- `Md3eTheme.kt`：新增共享的胶囊形按钮形状 token 与固定终端日志颜色 token（共享日志行颜色在明暗主题下都需要深色终端背景）。
+- `Md3eComponents.kt`：新增 `Md3eSection`（标题 + 8dp 内容间距）与 Expressive 分段分组（`Md3eGroup` 输出相连的独立行表面，外层 20dp / 内层 8dp 圆角，行间 2dp 间距；移除分隔线）。行标题使用强调字体，说明使用 22sp 行高的 `bodyMedium`；多行行将前置/尾部控件顶部对齐；统一 12dp 图标/文字间距；禁用 Switch 使用清晰但不过度叠灰的配色；按压 spring 改为无回弹且移除触觉反馈。分组圆角由 28dp 降为 20dp；横幅 12dp；输入框 12dp。移除 `Md3eGroupDivider`。
+- `Md3eApp.kt`：删除首页顶栏重复的内核副标题；完整内核版本保留在可选中的 Device info 行内，以等宽次要字号自然换行，并与控制行对齐。后处理卡片使用 28dp；日志面板使用共享终端 token；列表弹窗标题使用强调字体；管理器图标裁切使用形状 token。
+- `Md3eSettingsScreens.kt`：Advanced、LoadConfig 已保存配置、Builtin 模板/内核、About 均使用 `Md3eSection` 包裹标题；将“已保存的配置”标题移到内置配置组之后；参数页导航行合并为一个分组列表；收紧关于页头部与链接层级；profile、override、about 与弹窗表面统一使用共享按钮/行/形状。不修改字符串、状态、action、导航、持久化或功能逻辑。
+- Miuix 文件、`src/core/**`、`tools/**`、`profile-core/**`、`kernelsnitch/**`、`LegacyProfileConverter.kt` 保持不变。
+
+明确保留（范围外）：全部数据流、持久化、profile 解析/覆盖逻辑、导航栈语义、预测式返回转场几何、Miuix 视觉/交互、字符串与 native 代码。
+
+验证计划：
+
+- 运行 `gradlew.bat :app:assembleDebug :app:testDebugUnitTest` 与 `:app:lintDebug`，要求除已知基线外无新增 finding。
+- API 30 `82c9e320`：截取 Main、Advanced、Appearance、Parameters、LoadConfig、About 的深色与浅色界面；验证重复内核已移除、长内核完整换行且可选中、分段分组形状与间距形成连贯列表、标题与内容关联更紧凑、禁用动态取色开关可读；在字体缩放 1.3 与横屏下无裁切/重叠；热切换到 Miuix 确认未改动且无回归。
+- 若 Android 17 `00020159N000284` 已连接，复测关键页面与层级校验的预测式返回手势；绝不使用“执行”区域的固定坐标点击。
+- 对最终截图做独立视觉审查；汇报实际检查与限制。
+
+结果：
+
+- `gradlew.bat :app:assembleDebug :app:testDebugUnitTest`：成功。`gradlew.bat :app:lintDebug`：仍仅剩同一批 7 个既有发现，改动范围无 findings。
+- API 30 `82c9e320`（深色与浅色静态回退配色）：首页仅在 Device info 中显示一次内核版本（顶栏副标题已移除）；该值可选中且不限制单行。20dp/8dp 圆角、2dp 间距的连通分组取代带分隔线的大卡片；Parameters 导航行合并为一个分组；LoadConfig 将内置配置行排在“已保存的配置”之前；About 头部更紧凑、链接摘要层级更弱；分组标题与内容间距 8dp；多行设置控件与标题对齐；禁用动态取色开关仍保持可读对比。
+- 独立视觉审查未发现高/中等级缺陷；针对首页/About/字体缩放/横屏截图的补充复核同样未发现高/中等级缺陷。审查指出禁用开关勾选略淡，随后已加强。
+- 字体缩放 1.3 与横屏截图无裁切或重叠；设备字体缩放、旋转与主题模式已恢复（`theme_mode=system`、`ui_style=material_expressive`）。最终 APK 已安装到 `82c9e320` 并停留在首页。
+- 本轮 Android 17 `00020159N000284` 未连接，因此未重复验证 API 31+ 动态取色与预测式返回。未修改任何 Miuix 源文件。
+- API 30 分支页面补充覆盖：通过层级校验入口打开了 Builtin、ProfileOverride（顶部与底部）、AdvancedOverride、管理器底部弹层，以及最终深/浅色 Appearance 截图。视觉复核未发现高/中等级缺陷，并确认禁用的动态取色开关可区分但对用户呈现为非激活状态。
+- 原生范围的仓库门槛（未修改任何 native 源码）：WSL Ubuntu 可构建除 `tcp_zerocopy_route_test` 外的全部 host tests，25 个可用测试全部通过；`tcp_zerocopy_route_test` 仍因 `core/route/tcp_zerocopy_route.cpp:47` 使用 ARM `yield` 指令而无法在 x86_64 编译。`make -C src lsprivilege` 报告 native 产物已是最新；`make -C src NDK_ROOT=.../ndk/28.2.13676358 lint-tidy` 退出码 0、无 findings。
+
+## MD3E 自有前进导航动效（2026-12-17）
+
+动机：打开 MD3E 二级页面时仍有轻微不顺。BakaSU 默认 Scale 动画对 push 使用 `NavTransitions.MiuixDefault`；SukiSU Nova 也对 push 使用 Miuix 默认转场，并用 `rememberContentReady` 延迟重列表正文。MD3E 不应依赖 Miuix 的视觉动效，因此 push 改为自有实现。
+
+涉及文件与行为：
+
+- `Md3eNavTransition.kt`：push 不再调用 `NavTransitions.MiuixDefault`，改为在 MD3E 内本地实现，仅使用 NavDisplay 运行时。本地 push 使用整屏滑入、被覆盖页面 25% 视差、轻微降透明，并新增 `Md3ePushMotion`，采用 Material 3 进入屏幕规范：400 ms 强调减速（`CubicBezierEasing(0.05, 0.7, 0.1, 1)`）。保留现有 `Md3ePopTransition` 缩放/预测返回实现、遮罩与 effects 不变。
+- `Md3eComponents.kt`：移除所有分组的通用 `animateContentSize()`，避免进入页面首帧额外调度尺寸动画；列表行继续使用 2dp 间距与首尾形状变化。
+- `Md3eApp.kt`：主要导航 action 在委托 ViewModel 前先即时更新 NavDisplay back stack，状态推导路径在 `SideEffect` 中同步。状态推导路径仍是最终权威；即时更新减少 tap→转场之间的一次 composition/effect 跳转。延迟二级页面正文的 `rememberContentReady` 方案已原型验证并放弃：抽帧显示正文在滑动期间明显空白，随后再淡入。交付实现保持正文全程可见，与 BakaSU 较轻的 entry 一致。
+- `LSPrivilegeViewModel.kt`：`updateStateIfChanged` 抑制异步 profile/debug 刷新产生的相等状态发射，避免打开 Advanced 时在数据未变化的情况下额外触发整屏重组。
+- 不改变导航语义、持久化、字符串、Miuix 视觉组件或 native。
+
+明确保留：预测式返回缩放几何、pop/commit 收尾与 Miuix 导航保持不变。
+
+验证计划：
+
+- 运行 `gradlew.bat :app:assembleDebug :app:testDebugUnitTest` 与 `:app:lintDebug`（预期仍为同一基线发现）。
+- 在 Android 17 上以层级校验入口录制并检查 `Main → Advanced → Parameters` 前进导航（API 30 验证普通导航）；确认整屏滑动/视差顺畅、正文全程可见且不点击“执行”。
+- 最终 APK 重新安装到两台设备并停留在首页。
+
+结果：
+
+- `gradlew.bat :app:assembleRelease :app:testDebugUnitTest`：成功；`:app:lintDebug`：仍为同一批 7 个既有发现，改动范围无 findings。
+- 同一操作在 debug 构建下有多个 janky 帧，95/99 分位可达 150 ms。Android 17 `00020159N000284` 的 release（R8 优化）构建多次采样在 1 个 janky 帧（1.28%，50 分位 9 ms / 90 分位 12 ms / 95 分位 14 ms / 99 分位 25 ms）到 3 个 janky 帧（3.95%，99 分位 101 ms）之间波动；release 下 `Advanced → About` 对照为 3 个 janky 帧、99 分位 65 ms，说明状态更新守卫可减少冗余异步刷新，但不能完全消除首帧组合长尾。录屏显示整屏滑动连续、正文全程可见，无空白正文、跳变、停顿或白闪。400 ms 强调减速 push 被视觉复核判定为比先前 300 ms 滑动更平滑。录屏为可变帧率，未宣称子帧级平滑度。
+- API 30 `82c9e320`：release APK 可正常打开 Advanced 并返回；使用同一套与平台无关的 NavDisplay 转场。
+- 最终 release APK `versionCode=701` 已安装到两台设备（`lastUpdateTime` 2026-12-17 12:58）；两台均停留在首页、Material/跟随系统主题，既有设置保留。预测式返回几何、pop 收尾、遮罩与 effects 均未改动。

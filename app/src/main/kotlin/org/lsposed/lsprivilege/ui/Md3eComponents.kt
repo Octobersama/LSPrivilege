@@ -36,7 +36,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -50,7 +49,6 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,17 +57,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.lsposed.lsprivilege.R
 
 /** Responsive horizontal margin: 16dp compact, 24dp medium+, centered to 840dp. */
@@ -114,30 +112,79 @@ internal fun Md3eSectionTitle(
     )
 }
 
+/** Section header with a tighter 8dp gap to its grouped content. */
 @Composable
-internal fun Md3eGroup(
+internal fun Md3eSection(
+    title: String,
     modifier: Modifier = Modifier,
-    color: Color = MaterialTheme.colorScheme.surfaceBright,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLarge,
-        color = color,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        tonalElevation = 0.dp,
-    ) {
-        Column(modifier = Modifier.fillMaxWidth(), content = content)
+    Column(modifier = modifier.fillMaxWidth()) {
+        Md3eSectionTitle(text = title)
+        Spacer(Modifier.height(Md3eSpacing.xs))
+        content()
     }
 }
 
-@Composable
-internal fun Md3eGroupDivider() {
-    HorizontalDivider(
-        modifier = Modifier.padding(horizontal = Md3eSpacing.md),
-        thickness = 1.dp,
-        color = MaterialTheme.colorScheme.outlineVariant,
+/** Collects row lambdas so the group can assign connected-list corner shapes. */
+internal class Md3eGroupScope {
+    internal val items = mutableListOf<@Composable () -> Unit>()
+
+    fun item(content: @Composable () -> Unit) {
+        items += content
+    }
+}
+
+private val Md3eGroupOuterCorner = 20.dp
+private val Md3eGroupInnerCorner = 8.dp
+
+private fun md3eGroupItemShape(index: Int, count: Int): Shape = when {
+    count <= 1 -> RoundedCornerShape(Md3eGroupOuterCorner)
+    index == 0 -> RoundedCornerShape(
+        topStart = Md3eGroupOuterCorner,
+        topEnd = Md3eGroupOuterCorner,
+        bottomStart = Md3eGroupInnerCorner,
+        bottomEnd = Md3eGroupInnerCorner,
     )
+
+    index == count - 1 -> RoundedCornerShape(
+        topStart = Md3eGroupInnerCorner,
+        topEnd = Md3eGroupInnerCorner,
+        bottomStart = Md3eGroupOuterCorner,
+        bottomEnd = Md3eGroupOuterCorner,
+    )
+
+    else -> RoundedCornerShape(Md3eGroupInnerCorner)
+}
+
+/**
+ * Connected Expressive list: rows are separate tonal surfaces with shape
+ * transitions and a 2dp gap instead of inset divider rules.
+ */
+@Composable
+internal fun Md3eGroup(
+    modifier: Modifier = Modifier,
+    content: Md3eGroupScope.() -> Unit,
+) {
+    val scope = Md3eGroupScope()
+    scope.content()
+    val count = scope.items.size
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        scope.items.forEachIndexed { index, item ->
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = md3eGroupItemShape(index, count),
+                color = MaterialTheme.colorScheme.surfaceBright,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                tonalElevation = 0.dp,
+            ) {
+                item()
+            }
+        }
+    }
 }
 
 private class Md3ePressFeedback(
@@ -152,17 +199,11 @@ private fun rememberMd3ePressFeedback(enabled: Boolean): Md3ePressFeedback {
     val scale by animateFloatAsState(
         targetValue = if (enabled && pressed) 0.98f else 1f,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
         ),
         label = "md3eRowPressScale",
     )
-    val haptic = LocalHapticFeedback.current
-    LaunchedEffect(pressed) {
-        if (enabled && pressed) {
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        }
-    }
     return Md3ePressFeedback(interactionSource, scale)
 }
 
@@ -175,6 +216,7 @@ internal fun Md3eChevronRow(
     trailingContent: @Composable (() -> Unit)? = null,
     onClick: () -> Unit,
     enabled: Boolean = true,
+    summaryStyle: TextStyle? = null,
 ) {
     val pressFeedback = rememberMd3ePressFeedback(enabled)
     val rowModifier = modifier
@@ -191,7 +233,11 @@ internal fun Md3eChevronRow(
         .padding(horizontal = Md3eSpacing.md, vertical = Md3eSpacing.sm)
     Row(
         modifier = rowModifier,
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = if (summary.isNullOrBlank()) {
+            Alignment.CenterVertically
+        } else {
+            Alignment.Top
+        },
         horizontalArrangement = Arrangement.spacedBy(Md3eSpacing.sm),
     ) {
         if (leadingIcon != null) {
@@ -205,14 +251,16 @@ internal fun Md3eChevronRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMediumEmphasized,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             if (!summary.isNullOrBlank()) {
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = summary,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = summaryStyle ?: MaterialTheme.typography.bodyMedium.copy(
+                        lineHeight = 22.sp,
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
@@ -241,6 +289,7 @@ internal fun Md3eSwitchRow(
     enabled: Boolean = true,
     leadingIcon: ImageVector? = null,
 ) {
+    val contentAlpha = if (enabled) 1f else 0.62f
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -250,31 +299,34 @@ internal fun Md3eSwitchRow(
                 role = Role.Switch,
                 onValueChange = onCheckedChange,
             )
-            .alpha(if (enabled) 1f else 0.55f)
             .padding(horizontal = Md3eSpacing.md, vertical = Md3eSpacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = if (summary.isNullOrBlank()) {
+            Alignment.CenterVertically
+        } else {
+            Alignment.Top
+        },
         horizontalArrangement = Arrangement.spacedBy(Md3eSpacing.sm),
     ) {
         if (leadingIcon != null) {
             Icon(
                 imageVector = leadingIcon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = MaterialTheme.colorScheme.primary.copy(alpha = contentAlpha),
                 modifier = Modifier.size(24.dp),
             )
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.titleMediumEmphasized,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = contentAlpha),
             )
             if (!summary.isNullOrBlank()) {
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = summary,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = contentAlpha),
                 )
             }
         }
@@ -285,6 +337,12 @@ internal fun Md3eSwitchRow(
             colors = SwitchDefaults.colors(
                 checkedIconColor = MaterialTheme.colorScheme.primary,
                 uncheckedIconColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                disabledCheckedTrackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.38f),
+                disabledCheckedThumbColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                disabledCheckedIconColor = MaterialTheme.colorScheme.primary,
+                disabledUncheckedTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                disabledUncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.70f),
+                disabledUncheckedIconColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.80f),
             ),
             thumbContent = if (checked || enabled) {
                 {
@@ -326,7 +384,7 @@ internal fun Md3eRadioRow(
         Text(
             text = title,
             modifier = Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.titleMediumEmphasized,
             color = MaterialTheme.colorScheme.onSurface,
         )
         RadioButton(selected = selected, onClick = null, enabled = enabled)
@@ -347,6 +405,7 @@ internal fun Md3eDropdownRow(
 ) {
     var expanded by remember { mutableStateOf(false) }
     val selectedLabel = value ?: items.getOrNull(selectedIndex)
+    val hasSecondary = !summary.isNullOrBlank() || !selectedLabel.isNullOrBlank()
     val pressFeedback = rememberMd3ePressFeedback(enabled)
     Box(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -361,7 +420,7 @@ internal fun Md3eDropdownRow(
                 ) { expanded = true }
                 .alpha(if (enabled) 1f else 0.55f)
                 .padding(horizontal = Md3eSpacing.md, vertical = Md3eSpacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = if (hasSecondary) Alignment.Top else Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Md3eSpacing.sm),
         ) {
             if (leadingIcon != null) {
@@ -375,14 +434,14 @@ internal fun Md3eDropdownRow(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMediumEmphasized,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 if (!summary.isNullOrBlank()) {
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = summary,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -399,6 +458,7 @@ internal fun Md3eDropdownRow(
                 imageVector = Icons.Rounded.ArrowDropDown,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(24.dp),
             )
         }
         DropdownMenu(
@@ -435,7 +495,7 @@ internal fun Md3eBanner(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
@@ -449,9 +509,7 @@ internal fun Md3eBanner(
                     imageVector = Icons.Rounded.ErrorOutline,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.error,
-                    modifier = Modifier
-                        .padding(top = 2.dp)
-                        .size(22.dp),
+                    modifier = Modifier.size(24.dp),
                 )
             }
             Column(
@@ -472,7 +530,7 @@ internal fun Md3eBanner(
                 if (text.isNotBlank()) {
                     Text(
                         text = text,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -503,7 +561,7 @@ internal fun Md3eField(
         singleLine = true,
         isError = invalid,
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = MaterialTheme.shapes.medium,
         colors = OutlinedTextFieldDefaults.colors(
             focusedBorderColor = accent,
             unfocusedBorderColor = if (invalid || overridden) accent else scheme.outline,
@@ -526,7 +584,7 @@ internal fun Md3eFilledButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.heightIn(min = 52.dp),
-        shape = RoundedCornerShape(50),
+        shape = Md3ePillShape,
         contentPadding = PaddingValues(horizontal = Md3eSpacing.lg, vertical = Md3eSpacing.sm),
     ) {
         Text(text = text, style = MaterialTheme.typography.labelLarge)
@@ -544,7 +602,7 @@ internal fun Md3eTonalButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.heightIn(min = 48.dp),
-        shape = RoundedCornerShape(50),
+        shape = Md3ePillShape,
         contentPadding = PaddingValues(horizontal = Md3eSpacing.md, vertical = Md3eSpacing.sm),
     ) {
         Text(text = text, style = MaterialTheme.typography.labelLarge)
@@ -562,7 +620,7 @@ internal fun Md3eOutlinedButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.heightIn(min = 48.dp),
-        shape = RoundedCornerShape(50),
+        shape = Md3ePillShape,
         contentPadding = PaddingValues(horizontal = Md3eSpacing.md, vertical = Md3eSpacing.sm),
     ) {
         Text(text = text, style = MaterialTheme.typography.labelLarge)
@@ -581,7 +639,7 @@ internal fun Md3eTextButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier.heightIn(min = 48.dp),
-        shape = RoundedCornerShape(50),
+        shape = Md3ePillShape,
         colors = if (destructive) {
             ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
         } else {

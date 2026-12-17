@@ -19,6 +19,20 @@ import top.yukonga.miuix.kmp.nav.transition.navGraphicsTransition
 
 private const val Md3eBackDurationMillis = 300
 private val Md3eDecelerateEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+private val Md3eEmphasizedDecelerateEasing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+
+/** Enter-screen motion from the Material 3 motion scheme: emphasized decelerate, 400 ms. */
+private val Md3ePushMotion = NavMotion(
+    commit = NavSettleSpec.Tween(
+        durationMillis = 400,
+        easing = Md3eEmphasizedDecelerateEasing,
+    ),
+    cancel = NavSettleSpec.Spring(stiffness = 1500f),
+    programmatic = NavSettleSpec.Tween(
+        durationMillis = 400,
+        easing = Md3eEmphasizedDecelerateEasing,
+    ),
+)
 
 private val Md3eNavMotion = NavMotion(
     commit = NavSettleSpec.Tween(
@@ -33,25 +47,26 @@ private val Md3eNavMotion = NavMotion(
 )
 
 /**
- * Forward navigation keeps the MD3E slide-and-fade motion: the incoming page
- * enters from the trailing edge while the covered page recedes slightly.
+ * Forward navigation is owned by MD3E instead of the Miuix default visual:
+ * the new page slides in across the full width while the covered page shifts
+ * back by a quarter width and dims slightly.
  */
 private val Md3ePushTransition: NavTransition = navGraphicsTransition(
     opaqueDepth = 1f,
-    motion = Md3eNavMotion,
+    motion = Md3ePushMotion,
     scrim = { 0f },
 ) { scope ->
     val widthPx = scope.layoutSize.width.toFloat()
     val horizontal = if (scope.layoutDirection == LayoutDirection.Rtl) -1f else 1f
     val depth = scope.relativeDepth
     if (depth <= 0f) {
-        val progress = (1f + depth).coerceIn(0f, 1f)
-        translationX = horizontal * (1f - progress) * widthPx / 3f
-        alpha = progress
+        val enter = (1f + depth).coerceIn(0f, 1f)
+        translationX = horizontal * (1f - enter) * widthPx
+        alpha = 1f
     } else {
         val covered = depth.coerceIn(0f, 1f)
-        translationX = -horizontal * covered * widthPx / 6f
-        alpha = 1f - covered
+        translationX = -horizontal * covered * widthPx * 0.25f
+        alpha = 1f - 0.1f * covered
     }
 }
 

@@ -29,7 +29,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -67,6 +66,7 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -87,13 +87,73 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import org.lsposed.lsprivilege.R
 import org.lsposed.lsprivilege.data.ManagerScanner
 import org.lsposed.lsprivilege.domain.model.ShizukuStatus
+import top.yukonga.miuix.kmp.nav.core.NavBackStack
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.navBackStackOf
 import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
+
+/** Mitigates the state→composition→NavDisplay pipeline for primary navigation actions. */
+private class Md3eImmediateNavigationActions(
+    private val delegate: LSPrivilegeActions,
+    private val backStack: NavBackStack,
+) : LSPrivilegeActions by delegate {
+    override fun onOpenAdvanced() {
+        backStack.ensure(LSPrivilegeScreen.Advanced)
+        delegate.onOpenAdvanced()
+    }
+
+    override fun onOpenParameters() {
+        backStack.ensure(LSPrivilegeScreen.Advanced)
+        backStack.ensure(LSPrivilegeScreen.Parameters)
+        delegate.onOpenParameters()
+    }
+
+    override fun onOpenLoadConfig() {
+        backStack.ensure(LSPrivilegeScreen.Advanced)
+        backStack.ensure(LSPrivilegeScreen.Parameters)
+        backStack.ensure(LSPrivilegeScreen.LoadConfig)
+        delegate.onOpenLoadConfig()
+    }
+
+    override fun onShowAbout() {
+        backStack.ensure(LSPrivilegeScreen.Advanced)
+        backStack.ensure(LSPrivilegeScreen.About)
+        delegate.onShowAbout()
+    }
+
+    override fun onCloseAdvanced() {
+        backStack.popIfTop(LSPrivilegeScreen.Advanced)
+        delegate.onCloseAdvanced()
+    }
+
+    override fun onCloseAbout() {
+        backStack.popIfTop(LSPrivilegeScreen.About)
+        delegate.onCloseAbout()
+    }
+
+    override fun onCloseParameters() {
+        backStack.popIfTop(LSPrivilegeScreen.Parameters)
+        delegate.onCloseParameters()
+    }
+
+    override fun onCloseLoadConfig() {
+        backStack.popIfTop(LSPrivilegeScreen.LoadConfig)
+        delegate.onCloseLoadConfig()
+    }
+}
+
+private fun NavBackStack.ensure(screen: LSPrivilegeScreen) {
+    if (none { it == screen }) add(screen)
+}
+
+private fun NavBackStack.popIfTop(screen: LSPrivilegeScreen) {
+    if (lastOrNull() == screen) removeAt(lastIndex)
+}
 
 @Composable
 internal fun Md3ePrivilegeApp(
@@ -106,7 +166,10 @@ internal fun Md3ePrivilegeApp(
         val backStack = remember {
             navBackStackOf(LSPrivilegeScreen.Main).apply { addAll(desiredPath.drop(1)) }
         }
-        LaunchedEffect(desiredPath) { syncNavigationPath(backStack, desiredPath) }
+        val immediateActions = remember(actions, backStack) {
+            Md3eImmediateNavigationActions(actions, backStack)
+        }
+        SideEffect { syncNavigationPath(backStack, desiredPath) }
         val swipeBack = if (LocalLayoutDirection.current == LayoutDirection.Rtl) {
             NavSwipeDirection.RightToLeft
         } else {
@@ -140,31 +203,31 @@ internal fun Md3ePrivilegeApp(
                 },
             ) {
                 entry<LSPrivilegeScreen.Main>(swipeDismiss = NavSwipeDirection.None) {
-                    Md3eScreenContent(LSPrivilegeScreen.Main, state, actions)
+                    Md3eScreenContent(LSPrivilegeScreen.Main, state, immediateActions)
                 }
                 entry<LSPrivilegeScreen.Advanced>(swipeDismiss = swipeBack) {
-                    Md3eScreenContent(LSPrivilegeScreen.Advanced, state, actions)
+                    Md3eScreenContent(LSPrivilegeScreen.Advanced, state, immediateActions)
                 }
                 entry<LSPrivilegeScreen.About>(swipeDismiss = swipeBack) {
-                    Md3eScreenContent(LSPrivilegeScreen.About, state, actions)
+                    Md3eScreenContent(LSPrivilegeScreen.About, state, immediateActions)
                 }
                 entry<LSPrivilegeScreen.Parameters>(swipeDismiss = swipeBack) {
-                    Md3eScreenContent(LSPrivilegeScreen.Parameters, state, actions)
+                    Md3eScreenContent(LSPrivilegeScreen.Parameters, state, immediateActions)
                 }
                 entry<LSPrivilegeScreen.LoadConfig>(swipeDismiss = swipeBack) {
-                    Md3eScreenContent(LSPrivilegeScreen.LoadConfig, state, actions)
+                    Md3eScreenContent(LSPrivilegeScreen.LoadConfig, state, immediateActions)
                 }
                 entry<LSPrivilegeScreen.Builtin>(swipeDismiss = swipeBack) {
-                    Md3eScreenContent(LSPrivilegeScreen.Builtin, state, actions)
+                    Md3eScreenContent(LSPrivilegeScreen.Builtin, state, immediateActions)
                 }
                 entry<LSPrivilegeScreen.UserProfileDetail>(swipeDismiss = swipeBack) { screen ->
-                    Md3eScreenContent(screen, state, actions)
+                    Md3eScreenContent(screen, state, immediateActions)
                 }
                 entry<LSPrivilegeScreen.ProfileOverride>(swipeDismiss = swipeBack) {
-                    Md3eScreenContent(LSPrivilegeScreen.ProfileOverride, state, actions)
+                    Md3eScreenContent(LSPrivilegeScreen.ProfileOverride, state, immediateActions)
                 }
                 entry<LSPrivilegeScreen.AdvancedOverride>(swipeDismiss = swipeBack) {
-                    Md3eScreenContent(LSPrivilegeScreen.AdvancedOverride, state, actions)
+                    Md3eScreenContent(LSPrivilegeScreen.AdvancedOverride, state, immediateActions)
                 }
             }
             Md3eGenericDialog(state, actions)
@@ -214,15 +277,6 @@ private fun Md3eMainScreen(
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(stringResource(R.string.app_name)) },
-                subtitle = {
-                    if (state.kernelRelease.isNotBlank()) {
-                        Text(
-                            text = state.kernelRelease,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainer,
                     scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -256,12 +310,14 @@ private fun Md3eMainScreen(
             }
             item(key = "advanced") {
                 Md3eGroup {
-                    Md3eChevronRow(
-                        title = stringResource(R.string.advanced_settings),
-                        summary = stringResource(R.string.advanced_settings_summary),
-                        leadingIcon = Icons.Rounded.Tune,
-                        onClick = actions::onOpenAdvanced,
-                    )
+                    item {
+                        Md3eChevronRow(
+                            title = stringResource(R.string.advanced_settings),
+                            summary = stringResource(R.string.advanced_settings_summary),
+                            leadingIcon = Icons.Rounded.Tune,
+                            onClick = actions::onOpenAdvanced,
+                        )
+                    }
                 }
             }
             item(key = "run") {
@@ -278,7 +334,7 @@ private fun Md3ePostProcessCard(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.extraLargeIncreased,
+        shape = MaterialTheme.shapes.extraLarge,
         color = MaterialTheme.colorScheme.tertiaryContainer,
         contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
     ) {
@@ -302,25 +358,20 @@ private fun Md3ePostProcessCard(
                         },
                     ),
                 ),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
             )
-            Button(
+            Md3eFilledButton(
+                text = stringResource(
+                    when {
+                        state.postProcessRunning -> R.string.post_process_running
+                        state.nonGki -> R.string.post_process_pseudo_reboot
+                        else -> R.string.post_process_soft_reboot
+                    },
+                ),
                 onClick = actions::onPostProcess,
                 enabled = !state.postProcessRunning,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                shape = RoundedCornerShape(50),
-            ) {
-                Text(
-                    text = stringResource(
-                        when {
-                            state.postProcessRunning -> R.string.post_process_running
-                            state.nonGki -> R.string.post_process_pseudo_reboot
-                            else -> R.string.post_process_soft_reboot
-                        },
-                    ),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-            }
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }
@@ -429,26 +480,29 @@ private fun Md3eActivationStatusCard(
 @Composable
 private fun Md3eDeviceInfoCard(state: LSPrivilegeUiState) {
     Md3eGroup {
-        SelectionContainer {
-            Column(
-                modifier = Modifier.padding(Md3eSpacing.md),
-                verticalArrangement = Arrangement.spacedBy(Md3eSpacing.md),
-            ) {
-                Md3eDeviceInfoRow(
-                    icon = Icons.Rounded.Smartphone,
-                    title = stringResource(R.string.device_label),
-                    value = state.deviceName,
-                )
-                Md3eDeviceInfoRow(
-                    icon = Icons.Rounded.Memory,
-                    title = stringResource(R.string.soc_label),
-                    value = state.socName,
-                )
-                Md3eDeviceInfoRow(
-                    icon = Icons.Rounded.Terminal,
-                    title = stringResource(R.string.kernel_label),
-                    value = state.kernelRelease,
-                )
+        item {
+            SelectionContainer {
+                Column(
+                    modifier = Modifier.padding(Md3eSpacing.md),
+                    verticalArrangement = Arrangement.spacedBy(Md3eSpacing.sm),
+                ) {
+                    Md3eDeviceInfoRow(
+                        icon = Icons.Rounded.Smartphone,
+                        title = stringResource(R.string.device_label),
+                        value = state.deviceName,
+                    )
+                    Md3eDeviceInfoRow(
+                        icon = Icons.Rounded.Memory,
+                        title = stringResource(R.string.soc_label),
+                        value = state.socName,
+                    )
+                    Md3eDeviceInfoRow(
+                        icon = Icons.Rounded.Terminal,
+                        title = stringResource(R.string.kernel_label),
+                        value = state.kernelRelease,
+                        monospace = true,
+                    )
+                }
             }
         }
     }
@@ -459,10 +513,11 @@ private fun Md3eDeviceInfoRow(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     title: String,
     value: String,
+    monospace: Boolean = false,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Md3eSpacing.md),
+        horizontalArrangement = Arrangement.spacedBy(Md3eSpacing.sm),
     ) {
         Icon(
             imageVector = icon,
@@ -478,8 +533,17 @@ private fun Md3eDeviceInfoRow(
             )
             Text(
                 text = value,
-                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.fillMaxWidth(),
+                style = if (monospace) {
+                    MaterialTheme.typography.bodyMedium.copy(
+                        fontFamily = FontFamily.Monospace,
+                        lineHeight = 20.sp,
+                    )
+                } else {
+                    MaterialTheme.typography.bodyLarge
+                },
                 color = MaterialTheme.colorScheme.onSurface,
+                softWrap = true,
             )
         }
     }
@@ -491,59 +555,64 @@ private fun Md3eControlPanel(
     actions: LSPrivilegeActions,
 ) {
     Md3eGroup {
-        val chosenManager = state.managerCandidates
-            .firstOrNull { it.packageName == state.selectedManagerPackage }
-            ?.label
-            ?: state.selectedManagerPackage
-        Md3eChevronRow(
-            title = stringResource(R.string.manager_label),
-            summary = chosenManager ?: stringResource(R.string.manager_summary_auto),
-            leadingIcon = Icons.Rounded.AdminPanelSettings,
-            onClick = actions::onOpenManagerPicker,
-        )
-        if (state.cpuPairLabels.isNotEmpty()) {
-            Md3eGroupDivider()
-            val customPair = state.customCpuPair
-            val customSummary = customPair?.let {
-                stringResource(R.string.cpu_pair_custom, "${it.primary}, ${it.consumer}")
-            }
-            Md3eDropdownRow(
-                title = stringResource(R.string.cpu_pair_label),
-                items = state.cpuPairLabels,
-                selectedIndex = if (customPair == null) state.cpuPairIndex else -1,
-                onSelectedIndexChange = actions::onCpuPairSelected,
-                leadingIcon = Icons.Rounded.Memory,
-                value = customSummary,
+        item {
+            val chosenManager = state.managerCandidates
+                .firstOrNull { it.packageName == state.selectedManagerPackage }
+                ?.label
+                ?: state.selectedManagerPackage
+            Md3eChevronRow(
+                title = stringResource(R.string.manager_label),
+                summary = chosenManager ?: stringResource(R.string.manager_summary_auto),
+                leadingIcon = Icons.Rounded.AdminPanelSettings,
+                onClick = actions::onOpenManagerPicker,
             )
         }
-        Md3eGroupDivider()
-        Md3eSwitchRow(
-            title = stringResource(R.string.safe_mode_label),
-            summary = stringResource(R.string.safe_mode_summary),
-            checked = state.safeModeEnabled,
-            onCheckedChange = actions::onSafeModeChanged,
-            leadingIcon = Icons.Rounded.Security,
-        )
-        Md3eGroupDivider()
-        Md3eSwitchRow(
-            title = stringResource(R.string.shizuku_label),
-            summary = stringResource(
-                when {
-                    !state.shizukuEnabled -> R.string.shizuku_summary
-                    state.shizukuStatus == ShizukuStatus.READY -> R.string.shizuku_status_ready
-                    state.shizukuStatus == ShizukuStatus.PERMISSION_REQUIRED ->
-                        R.string.shizuku_status_permission_required
+        if (state.cpuPairLabels.isNotEmpty()) {
+            item {
+                val customPair = state.customCpuPair
+                val customSummary = customPair?.let {
+                    stringResource(R.string.cpu_pair_custom, "${it.primary}, ${it.consumer}")
+                }
+                Md3eDropdownRow(
+                    title = stringResource(R.string.cpu_pair_label),
+                    items = state.cpuPairLabels,
+                    selectedIndex = if (customPair == null) state.cpuPairIndex else -1,
+                    onSelectedIndexChange = actions::onCpuPairSelected,
+                    leadingIcon = Icons.Rounded.Memory,
+                    value = customSummary,
+                )
+            }
+        }
+        item {
+            Md3eSwitchRow(
+                title = stringResource(R.string.safe_mode_label),
+                summary = stringResource(R.string.safe_mode_summary),
+                checked = state.safeModeEnabled,
+                onCheckedChange = actions::onSafeModeChanged,
+                leadingIcon = Icons.Rounded.Security,
+            )
+        }
+        item {
+            Md3eSwitchRow(
+                title = stringResource(R.string.shizuku_label),
+                summary = stringResource(
+                    when {
+                        !state.shizukuEnabled -> R.string.shizuku_summary
+                        state.shizukuStatus == ShizukuStatus.READY -> R.string.shizuku_status_ready
+                        state.shizukuStatus == ShizukuStatus.PERMISSION_REQUIRED ->
+                            R.string.shizuku_status_permission_required
 
-                    state.shizukuStatus == ShizukuStatus.NOT_RUNNING ->
-                        R.string.shizuku_status_not_running
+                        state.shizukuStatus == ShizukuStatus.NOT_RUNNING ->
+                            R.string.shizuku_status_not_running
 
-                    else -> R.string.shizuku_status_checking
-                },
-            ),
-            checked = state.shizukuEnabled,
-            onCheckedChange = actions::onShizukuChanged,
-            leadingIcon = Icons.Rounded.Terminal,
-        )
+                        else -> R.string.shizuku_status_checking
+                    },
+                ),
+                checked = state.shizukuEnabled,
+                onCheckedChange = actions::onShizukuChanged,
+                leadingIcon = Icons.Rounded.Terminal,
+            )
+        }
     }
 }
 
@@ -563,7 +632,7 @@ private fun Md3eRunButton(
         onClick = if (canRun) actions::onRun else actions::onProfileInvalid,
         enabled = !running,
         modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-        shape = RoundedCornerShape(50),
+        shape = Md3ePillShape,
         contentPadding = PaddingValues(horizontal = Md3eSpacing.lg, vertical = Md3eSpacing.sm),
         colors = if (blocked) {
             androidx.compose.material3.ButtonDefaults.buttonColors(
@@ -664,8 +733,8 @@ private fun Md3eLogPanel(
     Surface(
         modifier = modifier,
         shape = MaterialTheme.shapes.large,
-        color = Color(0xFF0B1220),
-        contentColor = Color(0xFFD1D5DB),
+        color = Md3eTerminalSurface,
+        contentColor = Md3eTerminalContent,
     ) {
         SelectionContainer {
             LazyColumn(
@@ -847,13 +916,13 @@ private fun Md3eManagerPickerRow(
                 contentDescription = null,
                 modifier = Modifier
                     .size(40.dp)
-                    .clip(RoundedCornerShape(10.dp)),
+                    .clip(MaterialTheme.shapes.medium),
             )
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.titleMediumEmphasized,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             if (subtitle != null) {
@@ -904,7 +973,7 @@ private fun Md3eGenericDialog(
                         label = { Text(stringResource(state.dialogMessageRes)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.large,
+                        shape = MaterialTheme.shapes.medium,
                     )
                 },
                 confirmButton = {
@@ -1015,7 +1084,7 @@ private fun Md3eListDialog(
                 Text(
                     text = title,
                     modifier = Modifier.padding(horizontal = Md3eSpacing.lg),
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.headlineSmallEmphasized,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Spacer(Modifier.height(Md3eSpacing.sm))

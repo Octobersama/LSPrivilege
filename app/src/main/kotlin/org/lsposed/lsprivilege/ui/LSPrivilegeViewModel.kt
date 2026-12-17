@@ -174,8 +174,16 @@ class LSPrivilegeViewModel(
         }
     }
 
+    /** Avoids emitting an equal state during/after a navigation transition. */
+    private fun updateStateIfChanged(transform: (LSPrivilegeUiState) -> LSPrivilegeUiState) {
+        mutableState.update { current ->
+            val next = transform(current)
+            if (next == current) current else next
+        }
+    }
+
     private fun applyExecutionConfig(config: ProfileConfig, preserveEditing: Boolean) {
-        mutableState.update { state ->
+        updateStateIfChanged { state ->
             state.copy(
                 executionRelease = config.release,
                 executionHasProfile = config.hasProfile,
@@ -262,7 +270,7 @@ class LSPrivilegeViewModel(
         loadExecutionProfile()
         viewModelScope.launch(Dispatchers.IO) {
             val settings = repository.debugSettings()
-            mutableState.update {
+            updateStateIfChanged {
                 it.copy(
                     debugExportEnabled = settings.exportEnabled,
                     debugExportLocation = settings.exportLocation,
@@ -818,7 +826,7 @@ class LSPrivilegeViewModel(
     }
 
     private fun applyAdvancedConfig(config: ProfileConfig, preserveEditing: Boolean) {
-        mutableState.update { state ->
+        updateStateIfChanged { state ->
             state.copy(
                 profileOverrideRelease = config.release,
                 profileOverrideRoots = config.roots,

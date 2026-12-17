@@ -46,6 +46,16 @@ internal val Md3eShapes = Shapes(
 
 internal val Md3eTypography = Typography()
 
+/** Full-radius pill shape shared by MD3E buttons. */
+internal val Md3ePillShape = RoundedCornerShape(50)
+
+/**
+ * Fixed terminal palette for the execution log. The shared log line colors are
+ * bright on purpose, so they need a dark console surface in both color themes.
+ */
+internal val Md3eTerminalSurface = Color(0xFF0B1220)
+internal val Md3eTerminalContent = Color(0xFFD1D5DB)
+
 internal val isDynamicColorSupported: Boolean
     get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 

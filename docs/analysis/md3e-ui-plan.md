@@ -281,3 +281,61 @@ Results:
 - `UiStyle.fromPreference`, `AppearanceSettings.uiStyle`, and `LSPrivilegeUiState.uiStyle` now default to `MATERIAL_EXPRESSIVE`; existing installs that explicitly stored `miuix` keep Miuix.
 - `AppearanceSettingsTest` now asserts Material, system theme, and dynamic color on fresh defaults and unknown-value fallback.
 - This supersedes the earlier “Miuix remains default” plan statements. Both usable devices keep their persisted Material selection after upgrade.
+
+## MD3E visual hierarchy and component refinement (2026-12-17)
+
+Motivation: a full audit of the current MD3E screens found the home top bar repeating the kernel release already shown in Device info, long kernel values sharing a single-line subtitle, divider-based settings slabs with nearly uniform large radii, loose section-heading spacing, multiline row controls centered beside long descriptions, a barely legible disabled dynamic-color switch, misaligned Device info/control text columns, a misleading “saved configs” heading above the built-in row, an oversized About hero, weak About link hierarchy, and overly repetitive standalone nav cards in Parameters.
+
+Affected files and behavior:
+
+- `Md3eTheme.kt`: add a shared full/pill shape token and fixed terminal log color tokens (the shared log line palette needs a dark terminal surface in both themes).
+- `Md3eComponents.kt`: introduce `Md3eSection` (title + 8dp group gap) and an Expressive segmented group (`Md3eGroup` emits connected item surfaces with 20dp outer / 8dp inner corners and 2dp tonal gaps; dividers are removed). Rows use emphasized titles, `bodyMedium` summaries with 22sp line height, top-aligned leading/trailing controls for multiline rows, unified 12dp icon/text spacing, readable disabled switch colors without double opacity, and a quieter no-bounce press spring without haptics. Group shape reduces from 28dp to 20dp; banners use 12dp; fields use 12dp. Remove `Md3eGroupDivider`.
+- `Md3eApp.kt`: remove the duplicate home top-bar kernel subtitle; keep the full kernel release in the selectable, wrapping Device info row (monospace secondary value) and align it with the control rows. Post-process card uses 28dp; the log panel uses the shared terminal tokens; list-dialog title uses emphasized type; manager icon clipping uses the shape token.
+- `Md3eSettingsScreens.kt`: wrap section headings with `Md3eSection` (Advanced, LoadConfig saved configs, Builtin templates/kernels, About); move “saved configs” heading below the built-in group; merge Parameters navigation rows into one grouped list; tighten the About hero and link hierarchy; use the shared button/row/shape styles consistently across profile, override, about, and dialog surfaces. No strings, state, actions, navigation, persistence, or feature logic change.
+- Miuix files, `src/core/**`, `tools/**`, `profile-core/**`, `kernelsnitch/**`, and `LegacyProfileConverter.kt` remain untouched.
+
+Explicit preservation: out of scope are all data flows, persistence, profile parsing/override logic, navigation stack semantics, predictive-back transition geometry, Miuix visuals/interaction, strings, and native code.
+
+Verification plan:
+
+- Run `gradlew.bat :app:assembleDebug :app:testDebugUnitTest` and `:app:lintDebug`; expect no new findings beyond the known baseline.
+- API 30 `82c9e320`: capture Main, Advanced, Appearance, Parameters, LoadConfig, About in dark and light; verify duplicate kernel removed, long kernel wraps fully and remains selectable, segmented group shapes/gaps read as one connected list, section association is tighter, disabled dynamic-color switch is readable, and no clipping/overlap at font scale 1.3 or landscape; check Miuix still renders unchanged after a hot switch (no code touched).
+- If Android 17 `00020159N000284` is connected, repeat the key screens and a hierarchy-validated predictive-back gesture; never use fixed Execute-area taps.
+- Independent visual review of final screenshots; report checks and any caveats.
+
+Results:
+
+- `gradlew.bat :app:assembleDebug :app:testDebugUnitTest`: success. `gradlew.bat :app:lintDebug`: only the same 7 pre-existing findings; no changed-scope findings.
+- API 30 `82c9e320` (dark and light, static fallback palette): home shows one kernel entry only in Device info (the top-bar subtitle is gone); the value is selectable and has no single-line cap. Connected 20/8dp groups with 2dp gaps replace divider slabs; Parameters merges its nav rows into one group; LoadConfig places the built-in row before “saved configs”; About has a compact hero and softer link summaries; section headings sit 8dp above their groups; multiline row controls align to the title; the disabled dynamic-color switch keeps readable contrast.
+- Independent visual review reported no high/medium defects; a follow-up review of home/About/font-scale/landscape captures also reported no high/medium defects. The disabled switch checkmark remained slightly faint and was strengthened after review.
+- Font scale 1.3 and landscape captures showed no clipping or overlap; device font scale, rotation, and theme mode were restored afterwards (`theme_mode=system`, `ui_style=material_expressive`). The final APK was installed on `82c9e320` and Main was left in the foreground.
+- Android 17 `00020159N000284` was disconnected during this iteration, so API 31+ dynamic-color and predictive-back re-checks were not repeated. No Miuix source files were touched.
+- Additional branch coverage on API 30: Builtin, ProfileOverride (top and bottom), AdvancedOverride, the manager bottom sheet, and final dark/light Appearance captures were opened through hierarchy-validated targets. Visual review found no high/medium defects and confirmed the disabled dynamic-color switch is distinguishable but reads inactive.
+- Repository gates for the native scope (no native source was changed): WSL Ubuntu built all host tests except `tcp_zerocopy_route_test`; the 25 available tests pass. `tcp_zerocopy_route_test` still cannot compile on x86_64 because `core/route/tcp_zerocopy_route.cpp:47` uses the ARM `yield` instruction. `make -C src lsprivilege` reports the native binary up to date; `make -C src NDK_ROOT=.../ndk/28.2.13676358 lint-tidy` exits 0 with no findings.
+
+## MD3E-owned forward navigation motion (2026-12-17)
+
+Motivation: opening a secondary MD3E page still felt slightly uneven. BakaSU's default Scale animation uses `NavTransitions.MiuixDefault` for push; SukiSU Nova also uses the Miuix default for push and defers heavy list bodies with `rememberContentReady`. MD3E should not depend on Miuix visual motion, so the push is now local.
+
+Affected files and behavior:
+
+- `Md3eNavTransition.kt`: implement the push locally instead of calling `NavTransitions.MiuixDefault`, keeping only the NavDisplay runtime. The local push uses a full-width incoming slide, 25% covered-page parallax, slight covered-page alpha, and a dedicated `Md3ePushMotion` with the Material 3 enter-screen spec: 400 ms emphasized-decelerate (`CubicBezierEasing(0.05, 0.7, 0.1, 1)`). Keep the existing `Md3ePopTransition` scale/predictive-back implementation, scrim, and effects unchanged.
+- `Md3eComponents.kt`: remove the generic `animateContentSize()` from all groups so the first layout of the incoming page does not schedule extra size animations; list rows keep their direct 2dp gaps and shape transitions.
+- `Md3eApp.kt`: primary navigation actions update the NavDisplay back stack immediately before delegating to the ViewModel, and the state-derived path is synchronized in `SideEffect`. The state-derived path remains the final authority; the immediate update removes one composition/effect hop from tap→transition. Deferred secondary-page bodies with `rememberContentReady` were prototyped and rejected: frame inspection showed the page body visibly blank during the slide, followed by a second content fade. The shipping implementation keeps content visible throughout the slide, matching BakaSU's lighter entries.
+- `LSPrivilegeViewModel.kt`: `updateStateIfChanged` suppresses equal state emissions from the asynchronous profile/debug refreshes, so opening Advanced does not force an extra whole-screen recomposition when the loaded data is unchanged.
+- No navigation semantics, persistence, strings, Miuix visual components, or native changes.
+
+Explicit preservation: predictive-back scale geometry, pop/commit settling, and Miuix navigation remain untouched.
+
+Verification plan:
+
+- `gradlew.bat :app:assembleDebug :app:testDebugUnitTest` and `:app:lintDebug` (same baseline findings expected).
+- Record and inspect a hierarchy-validated `Main → Advanced → Parameters` forward navigation on Android 17 (and normal navigation on API 30); confirm smooth full-width slide/parallax, content visible throughout, and no new Execute tap.
+- Reinstall the final APK on both devices and leave Main in the foreground.
+
+Results:
+
+- `gradlew.bat :app:assembleRelease :app:testDebugUnitTest`: success; `:app:lintDebug`: same 7 pre-existing findings, no changed-scope findings.
+- Debug-build frame stats for the same tap showed several janky frames and 95th/99th percentiles up to 150 ms. Release (R8-optimized) runs on Android 17 varied between 1 janky frame (1.28%, 50th 9 ms / 90th 12 ms / 95th 14 ms / 99th 25 ms) and 3 janky frames (3.95%, 99th 101 ms). A release `Advanced → About` comparison measured 3 janky frames with 99th 65 ms, so the equality guard helps avoid redundant async refreshes but does not remove the first-composition tail entirely. The recording shows a continuous full-width slide with the incoming content visible and no blank body, jump, stall, or white flash. The 400 ms emphasized-decelerate push was judged smoother than the earlier 300 ms slide. Recording is variable-rate, so sub-frame smoothness is not claimed.
+- API 30 `82c9e320`: the release APK opened Advanced and returned normally; the same platform-independent NavDisplay transition is used.
+- Final release APK `versionCode=701` is installed on both devices (`lastUpdateTime` 2026-12-17 12:58); both are left in Main, Material/system theme, with existing settings preserved. Predictive-back geometry, pop settling, scrim, and effects were not changed.

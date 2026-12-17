@@ -70,6 +70,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.lsposed.lsprivilege.BuildConfig
 import org.lsposed.lsprivilege.R
 import org.lsposed.lsprivilege.domain.model.ProfileConfig
@@ -124,162 +125,174 @@ internal fun Md3eAdvancedScreen(
         title = stringResource(R.string.advanced_settings),
         onBack = actions::onCloseAdvanced,
     ) {
-        item(key = "testing-title") {
-            Md3eSectionTitle(stringResource(R.string.testing_section))
-        }
         item(key = "testing") {
-            Md3eGroup {
-                Md3eSwitchRow(
-                    title = stringResource(R.string.force_attack_test_label),
-                    summary = stringResource(R.string.force_attack_test_summary),
-                    checked = state.forceAttackTestEnabled,
-                    onCheckedChange = actions::onForceAttackTestChanged,
-                    leadingIcon = Icons.Rounded.Science,
-                )
-                Md3eGroupDivider()
-                Md3eSwitchRow(
-                    title = stringResource(R.string.force_post_process_label),
-                    summary = stringResource(R.string.force_post_process_summary),
-                    checked = state.forcePostProcessEnabled,
-                    onCheckedChange = actions::onForcePostProcessChanged,
-                    leadingIcon = Icons.Rounded.RestartAlt,
-                )
-            }
-        }
-        item(key = "configuration-title") {
-            Md3eSectionTitle(stringResource(R.string.configuration_section))
-        }
-        item(key = "parameters") {
-            Md3eGroup {
-                Md3eChevronRow(
-                    title = stringResource(R.string.parameters),
-                    summary = stringResource(R.string.parameters_summary),
-                    leadingIcon = Icons.Rounded.Tune,
-                    onClick = actions::onOpenParameters,
-                )
-            }
-        }
-        item(key = "debugging-title") {
-            Md3eSectionTitle(stringResource(R.string.debugging_section))
-        }
-        item(key = "export") {
-            Md3eGroup {
-                Md3eSwitchRow(
-                    title = stringResource(R.string.debug_export_log),
-                    summary = stringResource(R.string.debug_export_log_summary),
-                    checked = state.debugExportEnabled,
-                    onCheckedChange = actions::onDebugExportChanged,
-                    leadingIcon = Icons.Rounded.BugReport,
-                )
-                AnimatedVisibility(
-                    visible = state.debugExportEnabled,
-                    enter = expandVertically(
-                        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-                    ),
-                    exit = shrinkVertically(
-                        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
-                    ),
-                ) {
-                    Column {
-                        Md3eGroupDivider()
-                        Md3eChevronRow(
-                            title = stringResource(R.string.debug_export_location),
-                            summary = state.debugExportLocation,
-                            leadingIcon = Icons.Rounded.Folder,
-                            onClick = actions::onDebugExportLocationPick,
-                        )
-                        Md3eGroupDivider()
+            Md3eSection(stringResource(R.string.testing_section)) {
+                Md3eGroup {
+                    item {
                         Md3eSwitchRow(
-                            title = stringResource(R.string.debug_kernel_log),
-                            summary = stringResource(R.string.debug_kernel_log_summary),
-                            checked = state.debugKernelLogEnabled,
-                            onCheckedChange = actions::onDebugKernelLogChanged,
-                            leadingIcon = Icons.Rounded.Terminal,
+                            title = stringResource(R.string.force_attack_test_label),
+                            summary = stringResource(R.string.force_attack_test_summary),
+                            checked = state.forceAttackTestEnabled,
+                            onCheckedChange = actions::onForceAttackTestChanged,
+                            leadingIcon = Icons.Rounded.Science,
+                        )
+                    }
+                    item {
+                        Md3eSwitchRow(
+                            title = stringResource(R.string.force_post_process_label),
+                            summary = stringResource(R.string.force_post_process_summary),
+                            checked = state.forcePostProcessEnabled,
+                            onCheckedChange = actions::onForcePostProcessChanged,
+                            leadingIcon = Icons.Rounded.RestartAlt,
                         )
                     }
                 }
-                if (!BuildConfig.DEBUG) {
-                    Md3eGroupDivider()
-                    Text(
-                        text = stringResource(R.string.debug_build_hint),
-                        modifier = Modifier.padding(Md3eSpacing.md),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            }
+        }
+        item(key = "configuration") {
+            Md3eSection(stringResource(R.string.configuration_section)) {
+                Md3eGroup {
+                    item {
+                        Md3eChevronRow(
+                            title = stringResource(R.string.parameters),
+                            summary = stringResource(R.string.parameters_summary),
+                            leadingIcon = Icons.Rounded.Tune,
+                            onClick = actions::onOpenParameters,
+                        )
+                    }
                 }
             }
         }
-        item(key = "appearance-title") {
-            Md3eSectionTitle(stringResource(R.string.appearance_section))
-        }
-        item(key = "appearance") {
-            Md3eGroup {
-                Md3eDropdownRow(
-                    title = stringResource(R.string.ui_style_label),
-                    items = UiStyle.entries.map { uiStyleLabel(it) },
-                    selectedIndex = UiStyle.entries.indexOf(state.uiStyle),
-                    onSelectedIndexChange = { actions.onUiStyleChanged(UiStyle.entries[it]) },
-                    leadingIcon = Icons.Rounded.Palette,
-                )
-                Md3eGroupDivider()
-                Row(
-                    modifier = Modifier.padding(
-                        horizontal = Md3eSpacing.md,
-                        vertical = Md3eSpacing.sm,
-                    ),
-                    verticalAlignment = Alignment.Top,
-                    horizontalArrangement = Arrangement.spacedBy(Md3eSpacing.sm),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.DarkMode,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp),
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.theme_mode_label),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
+        item(key = "debugging") {
+            Md3eSection(stringResource(R.string.debugging_section)) {
+                Md3eGroup {
+                    item {
+                        Md3eSwitchRow(
+                            title = stringResource(R.string.debug_export_log),
+                            summary = stringResource(R.string.debug_export_log_summary),
+                            checked = state.debugExportEnabled,
+                            onCheckedChange = actions::onDebugExportChanged,
+                            leadingIcon = Icons.Rounded.BugReport,
                         )
-                        Spacer(Modifier.height(Md3eSpacing.sm))
-                        val modes = ThemeMode.entries
-                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                            modes.forEachIndexed { index, mode ->
-                                SegmentedButton(
-                                    selected = state.themeMode == mode,
-                                    onClick = { actions.onThemeModeChanged(mode) },
-                                    shape = SegmentedButtonDefaults.itemShape(index, modes.size),
-                                    label = {
-                                        Text(
-                                            text = themeModeLabel(mode),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            maxLines = 1,
-                                        )
-                                    },
-                                )
-                            }
+                    }
+                    if (state.debugExportEnabled) {
+                        item {
+                            Md3eChevronRow(
+                                title = stringResource(R.string.debug_export_location),
+                                summary = state.debugExportLocation,
+                                leadingIcon = Icons.Rounded.Folder,
+                                onClick = actions::onDebugExportLocationPick,
+                            )
+                        }
+                        item {
+                            Md3eSwitchRow(
+                                title = stringResource(R.string.debug_kernel_log),
+                                summary = stringResource(R.string.debug_kernel_log_summary),
+                                checked = state.debugKernelLogEnabled,
+                                onCheckedChange = actions::onDebugKernelLogChanged,
+                                leadingIcon = Icons.Rounded.Terminal,
+                            )
+                        }
+                    }
+                    if (!BuildConfig.DEBUG) {
+                        item {
+                            Text(
+                                text = stringResource(R.string.debug_build_hint),
+                                modifier = Modifier.padding(
+                                    horizontal = Md3eSpacing.md,
+                                    vertical = Md3eSpacing.sm,
+                                ),
+                                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }
-                Md3eGroupDivider()
-                Md3eSwitchRow(
-                    title = stringResource(R.string.dynamic_color_label),
-                    checked = state.dynamicColorEnabled,
-                    onCheckedChange = actions::onDynamicColorChanged,
-                    enabled = isDynamicColorSupported,
-                    leadingIcon = Icons.Rounded.ColorLens,
-                )
+            }
+        }
+        item(key = "appearance") {
+            Md3eSection(stringResource(R.string.appearance_section)) {
+                Md3eGroup {
+                    item {
+                        Md3eDropdownRow(
+                            title = stringResource(R.string.ui_style_label),
+                            items = UiStyle.entries.map { uiStyleLabel(it) },
+                            selectedIndex = UiStyle.entries.indexOf(state.uiStyle),
+                            onSelectedIndexChange = {
+                                actions.onUiStyleChanged(UiStyle.entries[it])
+                            },
+                            leadingIcon = Icons.Rounded.Palette,
+                        )
+                    }
+                    item {
+                        Row(
+                            modifier = Modifier.padding(
+                                horizontal = Md3eSpacing.md,
+                                vertical = Md3eSpacing.sm,
+                            ),
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(Md3eSpacing.sm),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.DarkMode,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(24.dp),
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.theme_mode_label),
+                                    style = MaterialTheme.typography.titleMediumEmphasized,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Spacer(Modifier.height(Md3eSpacing.xs))
+                                val modes = ThemeMode.entries
+                                SingleChoiceSegmentedButtonRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    modes.forEachIndexed { index, mode ->
+                                        SegmentedButton(
+                                            selected = state.themeMode == mode,
+                                            onClick = { actions.onThemeModeChanged(mode) },
+                                            shape = SegmentedButtonDefaults.itemShape(
+                                                index,
+                                                modes.size,
+                                            ),
+                                            label = {
+                                                Text(
+                                                    text = themeModeLabel(mode),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    maxLines = 1,
+                                                )
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    item {
+                        Md3eSwitchRow(
+                            title = stringResource(R.string.dynamic_color_label),
+                            checked = state.dynamicColorEnabled,
+                            onCheckedChange = actions::onDynamicColorChanged,
+                            enabled = isDynamicColorSupported,
+                            leadingIcon = Icons.Rounded.ColorLens,
+                        )
+                    }
+                }
             }
         }
         item(key = "about") {
             Md3eGroup {
-                Md3eChevronRow(
-                    title = stringResource(R.string.about),
-                    summary = stringResource(R.string.about_summary),
-                    leadingIcon = Icons.Rounded.Info,
-                    onClick = actions::onShowAbout,
-                )
+                item {
+                    Md3eChevronRow(
+                        title = stringResource(R.string.about),
+                        summary = stringResource(R.string.about_summary),
+                        leadingIcon = Icons.Rounded.Info,
+                        onClick = actions::onShowAbout,
+                    )
+                }
             }
         }
     }
@@ -309,36 +322,34 @@ internal fun Md3eParameterScreen(
                 },
             )
         }
-        item(key = "load") {
+        item(key = "navigation") {
             Md3eGroup {
-                Md3eChevronRow(
-                    title = stringResource(R.string.load_config_title),
-                    summary = stringResource(R.string.load_config_summary),
-                    leadingIcon = Icons.Rounded.FileOpen,
-                    onClick = actions::onOpenLoadConfig,
-                )
-            }
-        }
-        if (state.executionHasProfile) {
-            item(key = "override") {
-                Md3eGroup {
+                item {
                     Md3eChevronRow(
-                        title = stringResource(R.string.edit_loaded_profile),
-                        summary = stringResource(R.string.override_summary),
-                        leadingIcon = Icons.Rounded.Tune,
-                        onClick = actions::onOpenProfileOverrides,
+                        title = stringResource(R.string.load_config_title),
+                        summary = stringResource(R.string.load_config_summary),
+                        leadingIcon = Icons.Rounded.FileOpen,
+                        onClick = actions::onOpenLoadConfig,
                     )
                 }
-            }
-        }
-        item(key = "docs") {
-            Md3eGroup {
-                Md3eChevronRow(
-                    title = stringResource(R.string.profile_docs),
-                    summary = stringResource(R.string.profile_docs_summary),
-                    leadingIcon = Icons.AutoMirrored.Rounded.MenuBook,
-                    onClick = { uriHandler.openUri(profileDocsUrl()) },
-                )
+                if (state.executionHasProfile) {
+                    item {
+                        Md3eChevronRow(
+                            title = stringResource(R.string.edit_loaded_profile),
+                            summary = stringResource(R.string.override_summary),
+                            leadingIcon = Icons.Rounded.Tune,
+                            onClick = actions::onOpenProfileOverrides,
+                        )
+                    }
+                }
+                item {
+                    Md3eChevronRow(
+                        title = stringResource(R.string.profile_docs),
+                        summary = stringResource(R.string.profile_docs_summary),
+                        leadingIcon = Icons.AutoMirrored.Rounded.MenuBook,
+                        onClick = { uriHandler.openUri(profileDocsUrl()) },
+                    )
+                }
             }
         }
         if (state.executionHasProfile) {
@@ -364,66 +375,79 @@ internal fun Md3eLoadConfigScreen(
     ) {
         item(key = "imports") {
             Md3eGroup {
-                Md3eChevronRow(
-                    title = stringResource(R.string.action_import_offsets_conf),
-                    leadingIcon = Icons.Rounded.FileOpen,
-                    onClick = actions::onImportOffsetsHocon,
-                )
-                Md3eGroupDivider()
-                Md3eChevronRow(
-                    title = stringResource(R.string.action_import_offsets_json),
-                    leadingIcon = Icons.Rounded.Code,
-                    onClick = actions::onImportOffsetsJson,
-                )
-                Md3eGroupDivider()
-                Md3eChevronRow(
-                    title = stringResource(R.string.action_parse_ota),
-                    leadingIcon = Icons.Rounded.CloudDownload,
-                    onClick = actions::onParseOta,
-                )
-                Md3eGroupDivider()
-                Md3eChevronRow(
-                    title = stringResource(R.string.action_parse),
-                    leadingIcon = Icons.Rounded.Image,
-                    onClick = actions::onParseImage,
-                )
+                item {
+                    Md3eChevronRow(
+                        title = stringResource(R.string.action_import_offsets_conf),
+                        leadingIcon = Icons.Rounded.FileOpen,
+                        onClick = actions::onImportOffsetsHocon,
+                    )
+                }
+                item {
+                    Md3eChevronRow(
+                        title = stringResource(R.string.action_import_offsets_json),
+                        leadingIcon = Icons.Rounded.Code,
+                        onClick = actions::onImportOffsetsJson,
+                    )
+                }
+                item {
+                    Md3eChevronRow(
+                        title = stringResource(R.string.action_parse_ota),
+                        leadingIcon = Icons.Rounded.CloudDownload,
+                        onClick = actions::onParseOta,
+                    )
+                }
+                item {
+                    Md3eChevronRow(
+                        title = stringResource(R.string.action_parse),
+                        leadingIcon = Icons.Rounded.Image,
+                        onClick = actions::onParseImage,
+                    )
+                }
             }
-        }
-        item(key = "user-title") {
-            Md3eSectionTitle(stringResource(R.string.user_profiles_title))
         }
         item(key = "builtin") {
             Md3eGroup {
-                Md3eChevronRow(
-                    title = stringResource(R.string.load_builtin_profile),
-                    summary = stringResource(R.string.load_builtin_summary),
-                    leadingIcon = Icons.Rounded.Inventory2,
-                    trailingContent = if (state.executionHasProfile && state.activeUserProfile == null) {
-                        {
-                            Text(
-                                text = stringResource(R.string.user_profile_loaded_badge),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.tertiary,
-                            )
-                        }
-                    } else {
-                        null
-                    },
-                    onClick = actions::onOpenBuiltinProfiles,
-                )
+                item {
+                    Md3eChevronRow(
+                        title = stringResource(R.string.load_builtin_profile),
+                        summary = stringResource(R.string.load_builtin_summary),
+                        leadingIcon = Icons.Rounded.Inventory2,
+                        trailingContent = if (state.executionHasProfile &&
+                            state.activeUserProfile == null
+                        ) {
+                            {
+                                Text(
+                                    text = stringResource(R.string.user_profile_loaded_badge),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.tertiary,
+                                )
+                            }
+                        } else {
+                            null
+                        },
+                        onClick = actions::onOpenBuiltinProfiles,
+                    )
+                }
             }
         }
         if (state.userProfiles.isEmpty()) {
             item(key = "user-empty") {
-                Md3eBanner(text = stringResource(R.string.user_profiles_empty))
+                Md3eSection(stringResource(R.string.user_profiles_title)) {
+                    Md3eBanner(text = stringResource(R.string.user_profiles_empty))
+                }
             }
-        }
-        items(state.userProfiles, key = { it.name }) { profile ->
-            Md3eUserProfileCard(
-                profile = profile,
-                loaded = state.executionHasProfile && profile.name == state.activeUserProfile,
-                onClick = { actions.onOpenUserProfileDetail(profile.name) },
-            )
+        } else {
+            item(key = "user-title") {
+                Md3eSectionTitle(stringResource(R.string.user_profiles_title))
+            }
+            items(state.userProfiles, key = { it.name }) { profile ->
+                Md3eUserProfileCard(
+                    profile = profile,
+                    loaded = state.executionHasProfile &&
+                        profile.name == state.activeUserProfile,
+                    onClick = { actions.onOpenUserProfileDetail(profile.name) },
+                )
+            }
         }
         item(key = "bottom-space") {
             Spacer(Modifier.height(Md3eSpacing.lg).navigationBarsPadding())
@@ -470,7 +494,7 @@ private fun Md3eUserProfileCard(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = profile.name,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = MaterialTheme.typography.titleMediumEmphasized,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
@@ -575,11 +599,13 @@ internal fun Md3eUserProfileDetailScreen(
             } else {
                 item(key = "edit") {
                     Md3eGroup {
-                        Md3eChevronRow(
-                            title = stringResource(R.string.user_profile_edit),
-                            leadingIcon = Icons.Rounded.Edit,
-                            onClick = { actions.onEditUserProfile(profile.name) },
-                        )
+                        item {
+                            Md3eChevronRow(
+                                title = stringResource(R.string.user_profile_edit),
+                                leadingIcon = Icons.Rounded.Edit,
+                                onClick = { actions.onEditUserProfile(profile.name) },
+                            )
+                        }
                     }
                 }
             }
@@ -663,45 +689,48 @@ internal fun Md3eBuiltinProfileScreen(
         }
         item(key = "auto") {
             Md3eGroup(modifier = Modifier.selectableGroup()) {
-                Md3eRadioRow(
-                    title = stringResource(R.string.load_builtin_auto),
-                    selected = state.activeUserProfile == null && state.activeBuiltinProfile == null,
-                    onClick = { actions.onSelectBuiltinProfile(null) },
-                )
+                item {
+                    Md3eRadioRow(
+                        title = stringResource(R.string.load_builtin_auto),
+                        selected = state.activeUserProfile == null &&
+                            state.activeBuiltinProfile == null,
+                        onClick = { actions.onSelectBuiltinProfile(null) },
+                    )
+                }
             }
         }
         if (state.builtinTemplates.isNotEmpty()) {
-            item(key = "templates-title") {
-                Md3eSectionTitle(stringResource(R.string.templates_section))
-            }
             item(key = "templates") {
-                Md3eGroup(modifier = Modifier.selectableGroup()) {
-                    state.builtinTemplates.forEachIndexed { index, release ->
-                        if (index > 0) Md3eGroupDivider()
-                        Md3eRadioRow(
-                            title = release,
-                            selected = state.activeUserProfile == null &&
-                                state.activeBuiltinProfile == release,
-                            onClick = { actions.onSelectBuiltinProfile(release) },
-                        )
+                Md3eSection(stringResource(R.string.templates_section)) {
+                    Md3eGroup(modifier = Modifier.selectableGroup()) {
+                        state.builtinTemplates.forEach { release ->
+                            item {
+                                Md3eRadioRow(
+                                    title = release,
+                                    selected = state.activeUserProfile == null &&
+                                        state.activeBuiltinProfile == release,
+                                    onClick = { actions.onSelectBuiltinProfile(release) },
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
         if (state.builtinProfiles.isNotEmpty()) {
-            item(key = "kernels-title") {
-                Md3eSectionTitle(stringResource(R.string.kernels_section))
-            }
             item(key = "kernels") {
-                Md3eGroup(modifier = Modifier.selectableGroup()) {
-                    state.builtinProfiles.forEachIndexed { index, release ->
-                        if (index > 0) Md3eGroupDivider()
-                        Md3eRadioRow(
-                            title = release,
-                            selected = state.activeUserProfile == null &&
-                                state.activeBuiltinProfile == release,
-                            onClick = { actions.onSelectBuiltinProfile(release) },
-                        )
+                Md3eSection(stringResource(R.string.kernels_section)) {
+                    Md3eGroup(modifier = Modifier.selectableGroup()) {
+                        state.builtinProfiles.forEach { release ->
+                            item {
+                                Md3eRadioRow(
+                                    title = release,
+                                    selected = state.activeUserProfile == null &&
+                                        state.activeBuiltinProfile == release,
+                                    onClick = { actions.onSelectBuiltinProfile(release) },
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -769,12 +798,14 @@ internal fun Md3eProfileOverrideScreen(
         }
         item(key = "advanced") {
             Md3eGroup {
-                Md3eChevronRow(
-                    title = stringResource(R.string.debug_profile_override),
-                    summary = stringResource(R.string.debug_profile_override_summary),
-                    leadingIcon = Icons.Rounded.Tune,
-                    onClick = actions::onOpenAdvancedOverrides,
-                )
+                item {
+                    Md3eChevronRow(
+                        title = stringResource(R.string.debug_profile_override),
+                        summary = stringResource(R.string.debug_profile_override_summary),
+                        leadingIcon = Icons.Rounded.Tune,
+                        onClick = actions::onOpenAdvancedOverrides,
+                    )
+                }
             }
         }
         item(key = "save-hint") {
@@ -830,19 +861,22 @@ internal fun Md3eAdvancedOverrideScreen(
             val routeItems = listOf(stringResource(R.string.route_auto)) + ProfileConfig.Routes
             val fallbackItems = listOf(stringResource(R.string.fallback_none)) + ProfileConfig.Routes
             Md3eGroup {
-                Md3eDropdownRow(
-                    title = stringResource(R.string.route_label),
-                    items = routeItems,
-                    selectedIndex = ProfileConfig.Routes.indexOf(state.profileRoute) + 1,
-                    onSelectedIndexChange = actions::onRouteChanged,
-                )
-                Md3eGroupDivider()
-                Md3eDropdownRow(
-                    title = stringResource(R.string.fallback_label),
-                    items = fallbackItems,
-                    selectedIndex = ProfileConfig.Routes.indexOf(state.profileFallback) + 1,
-                    onSelectedIndexChange = actions::onFallbackChanged,
-                )
+                item {
+                    Md3eDropdownRow(
+                        title = stringResource(R.string.route_label),
+                        items = routeItems,
+                        selectedIndex = ProfileConfig.Routes.indexOf(state.profileRoute) + 1,
+                        onSelectedIndexChange = actions::onRouteChanged,
+                    )
+                }
+                item {
+                    Md3eDropdownRow(
+                        title = stringResource(R.string.fallback_label),
+                        items = fallbackItems,
+                        selectedIndex = ProfileConfig.Routes.indexOf(state.profileFallback) + 1,
+                        onSelectedIndexChange = actions::onFallbackChanged,
+                    )
+                }
             }
         }
         item(key = "release") {
@@ -1018,12 +1052,12 @@ internal fun Md3eAboutScreen(onBack: () -> Unit) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = Md3eSpacing.xl),
+                        .padding(vertical = Md3eSpacing.md),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Surface(
-                        modifier = Modifier.size(96.dp),
-                        shape = Md3eShapes.extraLargeIncreased,
+                        modifier = Modifier.size(80.dp),
+                        shape = MaterialTheme.shapes.extraLarge,
                         color = colorResource(R.color.launcher_icon_background),
                     ) {
                         Box(
@@ -1033,14 +1067,14 @@ internal fun Md3eAboutScreen(onBack: () -> Unit) {
                             Image(
                                 painter = painterResource(R.drawable.ic_launcher_foreground),
                                 contentDescription = null,
-                                modifier = Modifier.requiredSize(144.dp),
+                                modifier = Modifier.requiredSize(120.dp),
                             )
                         }
                     }
                     Text(
                         text = stringResource(R.string.app_name),
                         modifier = Modifier.padding(top = Md3eSpacing.sm),
-                        style = MaterialTheme.typography.headlineLargeEmphasized,
+                        style = MaterialTheme.typography.headlineMediumEmphasized,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
@@ -1051,23 +1085,20 @@ internal fun Md3eAboutScreen(onBack: () -> Unit) {
                     )
                 }
             }
-            item(key = "project-title") {
-                Md3eSectionTitle(stringResource(R.string.about_project))
-            }
             item(key = "project") {
-                Md3eAboutLinks(projectLinks, uriHandler::openUri)
-            }
-            item(key = "origins-title") {
-                Md3eSectionTitle(stringResource(R.string.about_origins))
+                Md3eSection(stringResource(R.string.about_project)) {
+                    Md3eAboutLinks(projectLinks, uriHandler::openUri)
+                }
             }
             item(key = "origins") {
-                Md3eAboutLinks(originLinks, uriHandler::openUri)
-            }
-            item(key = "licenses-title") {
-                Md3eSectionTitle(stringResource(R.string.about_open_source))
+                Md3eSection(stringResource(R.string.about_origins)) {
+                    Md3eAboutLinks(originLinks, uriHandler::openUri)
+                }
             }
             item(key = "licenses") {
-                Md3eAboutLinks(licenseLinks, uriHandler::openUri)
+                Md3eSection(stringResource(R.string.about_open_source)) {
+                    Md3eAboutLinks(licenseLinks, uriHandler::openUri)
+                }
             }
             item(key = "copyright") {
                 Text(
@@ -1093,13 +1124,15 @@ private fun Md3eAboutLinks(
     onOpen: (String) -> Unit,
 ) {
     Md3eGroup {
-        links.forEachIndexed { index, link ->
-            if (index > 0) Md3eGroupDivider()
-            Md3eChevronRow(
-                title = link.title,
-                summary = link.summary,
-                onClick = { onOpen(link.url) },
-            )
+        links.forEach { link ->
+            item {
+                Md3eChevronRow(
+                    title = link.title,
+                    summary = link.summary,
+                    summaryStyle = MaterialTheme.typography.bodySmall,
+                    onClick = { onOpen(link.url) },
+                )
+            }
         }
     }
 }
