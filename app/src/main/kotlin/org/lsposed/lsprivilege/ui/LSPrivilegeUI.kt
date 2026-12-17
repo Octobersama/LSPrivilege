@@ -83,13 +83,10 @@ import top.yukonga.miuix.kmp.basic.rememberTopAppBarState
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Close
 import top.yukonga.miuix.kmp.icon.extended.Copy
-import top.yukonga.miuix.kmp.nav.core.NavBackStack
-import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
 import top.yukonga.miuix.kmp.nav.core.NavKey
-import top.yukonga.miuix.kmp.nav.core.navBackStackOf
 import top.yukonga.miuix.kmp.nav.core.rememberNavSystemCornerRadius
-import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
+import top.yukonga.miuix.kmp.nav.transition.NavTransitions
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference
@@ -106,6 +103,8 @@ data class LSPrivilegeUiState(
     val uiStyle: UiStyle = UiStyle.MATERIAL_EXPRESSIVE,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColorEnabled: Boolean = true,
+    /** Current screen stack; the only navigation authority. */
+    val navigation: List<LSPrivilegeScreen> = listOf(LSPrivilegeScreen.Main),
     val deviceName: String = "",
     val kernelRelease: String = "",
     val socName: String = "",
@@ -144,14 +143,9 @@ data class LSPrivilegeUiState(
     val executionHasProfile: Boolean = false,
     val executionFields: List<ExecutionFieldValue> = emptyList(),
     val executionEditing: Map<String, String> = emptyMap(),
-    val advancedScreenVisible: Boolean = false,
     val debugExportEnabled: Boolean = true,
     val debugExportLocation: String = "",
     val debugKernelLogEnabled: Boolean = true,
-    val aboutVisible: Boolean = false,
-    val parametersVisible: Boolean = false,
-    val profileOverrideVisible: Boolean = false,
-    val advancedOverrideVisible: Boolean = false,
     /** Stored document edited by the open session; null for the builtin. */
     val editTargetName: String? = null,
     val profileOverrideRelease: String = "",
@@ -165,18 +159,14 @@ data class LSPrivilegeUiState(
     val profileFallback: String? = null,
     /** Manually selected builtin source; null means automatic matching. */
     val activeBuiltinProfile: String? = null,
-    val builtinScreenVisible: Boolean = false,
     /** Unfilled reference templates, listed separately on the builtin picker. */
     val builtinTemplates: List<String> = emptyList(),
     /** Builtin releases sorted by similarity to the device kernel. */
     val builtinProfiles: List<String> = emptyList(),
-    val loadConfigVisible: Boolean = false,
     /** Verbatim documents in the user profile folder, newest first. */
     val userProfiles: List<UserProfileFile> = emptyList(),
     /** Loaded user document feeding the imported layer; null means none. */
     val activeUserProfile: String? = null,
-    /** File name of the open user-profile detail screen, null when closed. */
-    val userProfileDetail: String? = null,
     val userProfileRenameTarget: String? = null,
     val userProfileDeleteTarget: String? = null,
     val managerCandidates: List<ManagerScanner.Candidate> = emptyList(),
@@ -267,7 +257,7 @@ interface LSPrivilegeActions {
     fun onProfileOverrideChanged(path: String, value: String)
 }
 
-internal sealed interface LSPrivilegeScreen : NavKey {
+sealed interface LSPrivilegeScreen : NavKey {
     data object Main : LSPrivilegeScreen
     data object Advanced : LSPrivilegeScreen
     data object About : LSPrivilegeScreen
@@ -279,66 +269,27 @@ internal sealed interface LSPrivilegeScreen : NavKey {
     data object AdvancedOverride : LSPrivilegeScreen
 }
 
-internal fun navigationPath(state: LSPrivilegeUiState): List<LSPrivilegeScreen> {
-    val path = mutableListOf<LSPrivilegeScreen>(LSPrivilegeScreen.Main)
-    if (!state.advancedScreenVisible) return path
-    path += LSPrivilegeScreen.Advanced
-    if (state.aboutVisible) {
-        path += LSPrivilegeScreen.About
-        return path
-    }
-    if (!state.parametersVisible) return path
-    path += LSPrivilegeScreen.Parameters
-    if (state.loadConfigVisible) {
-        path += LSPrivilegeScreen.LoadConfig
-        when {
-            state.builtinScreenVisible -> path += LSPrivilegeScreen.Builtin
-            state.userProfileDetail != null ->
-                path += LSPrivilegeScreen.UserProfileDetail(state.userProfileDetail)
-        }
-    }
-    if (state.profileOverrideVisible) {
-        path += LSPrivilegeScreen.ProfileOverride
-        if (state.advancedOverrideVisible) path += LSPrivilegeScreen.AdvancedOverride
-    }
-    return path
-}
-
-internal fun syncNavigationPath(backStack: NavBackStack, desired: List<LSPrivilegeScreen>) {
-    var common = 0
-    while (common < backStack.size && common < desired.size &&
-        backStack[common] == desired[common]
-    ) {
-        common++
-    }
-    while (backStack.size > common) backStack.removeAt(backStack.lastIndex)
-    backStack.addAll(desired.drop(common))
-}
-
-internal fun closeScreen(screen: LSPrivilegeScreen, actions: LSPrivilegeActions) {
-    when (screen) {
-        LSPrivilegeScreen.Main -> Unit
-        LSPrivilegeScreen.Advanced -> actions.onCloseAdvanced()
-        LSPrivilegeScreen.About -> actions.onCloseAbout()
-        LSPrivilegeScreen.Parameters -> actions.onCloseParameters()
-        LSPrivilegeScreen.LoadConfig -> actions.onCloseLoadConfig()
-        LSPrivilegeScreen.Builtin -> actions.onCloseBuiltinProfiles()
-        is LSPrivilegeScreen.UserProfileDetail -> actions.onCloseUserProfileDetail()
-        LSPrivilegeScreen.ProfileOverride -> actions.onCloseProfileOverrides()
-        LSPrivilegeScreen.AdvancedOverride -> actions.onCloseAdvancedOverrides()
-    }
-}
-
 @Composable
 internal fun LSPrivilegeApp(
     state: LSPrivilegeUiState,
     actions: LSPrivilegeActions,
+    currentState: () -> LSPrivilegeUiState,
 ) {
     val darkTheme = isAppInDarkTheme(state.themeMode)
     when (state.uiStyle) {
-        UiStyle.MIUIX -> MiuixPrivilegeApp(state = state, actions = actions, darkTheme = darkTheme)
-        UiStyle.MATERIAL_EXPRESSIVE ->
-            Md3ePrivilegeApp(state = state, actions = actions, darkTheme = darkTheme)
+        UiStyle.MIUIX -> MiuixPrivilegeApp(
+            state = state,
+            actions = actions,
+            currentState = currentState,
+            darkTheme = darkTheme,
+        )
+
+        UiStyle.MATERIAL_EXPRESSIVE -> Md3ePrivilegeApp(
+            state = state,
+            actions = actions,
+            currentState = currentState,
+            darkTheme = darkTheme,
+        )
     }
 }
 
@@ -346,6 +297,7 @@ internal fun LSPrivilegeApp(
 private fun MiuixPrivilegeApp(
     state: LSPrivilegeUiState,
     actions: LSPrivilegeActions,
+    currentState: () -> LSPrivilegeUiState,
     darkTheme: Boolean,
 ) {
     MiuixTheme(
@@ -355,59 +307,17 @@ private fun MiuixPrivilegeApp(
             darkTheme = darkTheme,
             backgroundColor = if (darkTheme) Color(0xFF0E1319) else Color(0xFFF7F8FA),
         )
-        val desiredPath = navigationPath(state)
-        val backStack = remember {
-            navBackStackOf(LSPrivilegeScreen.Main).apply { addAll(desiredPath.drop(1)) }
-        }
-        LaunchedEffect(desiredPath) { syncNavigationPath(backStack, desiredPath) }
-        val swipeBack = if (LocalLayoutDirection.current == LayoutDirection.Rtl) {
-            NavSwipeDirection.RightToLeft
-        } else {
-            NavSwipeDirection.LeftToRight
-        }
         Scaffold(modifier = Modifier.fillMaxSize()) { _ ->
             Box(modifier = Modifier.fillMaxSize()) {
-                NavDisplay(
-                    backStack = backStack,
-                    modifier = Modifier.fillMaxSize(),
+                LSPrivilegeNavHost(
+                    state = state,
+                    actions = actions,
+                    currentState = currentState,
                     effects = NavDisplayEffects(cornerClipRadius = rememberNavSystemCornerRadius()),
-                    onBack = {
-                        handleAppBack(state, actions) {
-                            val screen = backStack.lastOrNull() as? LSPrivilegeScreen
-                            if (screen != null && screen != LSPrivilegeScreen.Main) {
-                                closeScreen(screen, actions)
-                                backStack.removeAt(backStack.lastIndex)
-                            }
-                        }
-                    },
-                ) {
-                    entry<LSPrivilegeScreen.Main>(swipeDismiss = NavSwipeDirection.None) {
-                        MainScreen(state = state, actions = actions, darkTheme = darkTheme)
-                    }
-                    entry<LSPrivilegeScreen.Advanced>(swipeDismiss = swipeBack) {
-                        AdvancedScreen(state = state, actions = actions)
-                    }
-                    entry<LSPrivilegeScreen.About>(swipeDismiss = swipeBack) {
-                        AboutScreen(onBack = actions::onCloseAbout)
-                    }
-                    entry<LSPrivilegeScreen.Parameters>(swipeDismiss = swipeBack) {
-                        ParameterScreen(state = state, actions = actions)
-                    }
-                    entry<LSPrivilegeScreen.LoadConfig>(swipeDismiss = swipeBack) {
-                        LoadConfigScreen(state = state, actions = actions)
-                    }
-                    entry<LSPrivilegeScreen.Builtin>(swipeDismiss = swipeBack) {
-                        BuiltinProfileScreen(state = state, actions = actions)
-                    }
-                    entry<LSPrivilegeScreen.UserProfileDetail>(swipeDismiss = swipeBack) { screen ->
-                        UserProfileDetailScreen(state = state, actions = actions, name = screen.name)
-                    }
-                    entry<LSPrivilegeScreen.ProfileOverride>(swipeDismiss = swipeBack) {
-                        ProfileOverrideScreen(state = state, actions = actions)
-                    }
-                    entry<LSPrivilegeScreen.AdvancedOverride>(swipeDismiss = swipeBack) {
-                        AdvancedOverrideScreen(state = state, actions = actions)
-                    }
+                    transition = NavTransitions.MiuixDefault,
+                    modifier = Modifier.fillMaxSize(),
+                ) { screen, syncActions ->
+                    MiuixScreenContent(screen, state, syncActions, darkTheme)
                 }
                 LSPrivilegeDialog(state = state, actions = actions)
                 LSPrivilegeOverwriteDialog(state = state, actions = actions)
@@ -417,6 +327,28 @@ private fun MiuixPrivilegeApp(
                 LSPrivilegeManagerPickerSheet(state = state, actions = actions)
             }
         }
+    }
+}
+
+@Composable
+private fun MiuixScreenContent(
+    screen: LSPrivilegeScreen,
+    state: LSPrivilegeUiState,
+    actions: LSPrivilegeActions,
+    darkTheme: Boolean,
+) {
+    when (screen) {
+        LSPrivilegeScreen.Main -> MainScreen(state = state, actions = actions, darkTheme = darkTheme)
+        LSPrivilegeScreen.Advanced -> AdvancedScreen(state = state, actions = actions)
+        LSPrivilegeScreen.About -> AboutScreen(onBack = actions::onCloseAbout)
+        LSPrivilegeScreen.Parameters -> ParameterScreen(state = state, actions = actions)
+        LSPrivilegeScreen.LoadConfig -> LoadConfigScreen(state = state, actions = actions)
+        LSPrivilegeScreen.Builtin -> BuiltinProfileScreen(state = state, actions = actions)
+        is LSPrivilegeScreen.UserProfileDetail ->
+            UserProfileDetailScreen(state = state, actions = actions, name = screen.name)
+
+        LSPrivilegeScreen.ProfileOverride -> ProfileOverrideScreen(state = state, actions = actions)
+        LSPrivilegeScreen.AdvancedOverride -> AdvancedOverrideScreen(state = state, actions = actions)
     }
 }
 

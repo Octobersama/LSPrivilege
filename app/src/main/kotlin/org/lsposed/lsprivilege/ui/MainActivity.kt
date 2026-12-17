@@ -15,6 +15,7 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
@@ -144,11 +145,13 @@ private fun LSPrivilegeRoute(
     onEffect: (LSPrivilegeEffect) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val currentState = remember(viewModel) { { viewModel.state.value } }
     LaunchedEffect(viewModel.effects) {
         viewModel.effects.collect(onEffect)
     }
     LSPrivilegeApp(
         state = state,
+        currentState = currentState,
         actions = object : LSPrivilegeActions {
             override fun onRun() = viewModel.onRun()
             override fun onProfileInvalid() = viewModel.onProfileInvalid()

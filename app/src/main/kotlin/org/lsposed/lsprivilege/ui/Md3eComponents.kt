@@ -1,3 +1,8 @@
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
+)
+
 package org.lsposed.lsprivilege.ui
 
 import androidx.compose.animation.core.Spring
@@ -17,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,6 +36,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
@@ -39,17 +46,21 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -126,12 +137,20 @@ internal fun Md3eSection(
     }
 }
 
-/** Collects row lambdas so the group can assign connected-list corner shapes. */
+/** Collects keyed row lambdas so the group can assign connected-list corner shapes. */
 internal class Md3eGroupScope {
-    internal val items = mutableListOf<@Composable () -> Unit>()
+    internal class Item(
+        val key: Any?,
+        val content: @Composable () -> Unit,
+    )
 
-    fun item(content: @Composable () -> Unit) {
-        items += content
+    internal val items = mutableListOf<Item>()
+
+    fun item(
+        key: Any? = null,
+        content: @Composable () -> Unit,
+    ) {
+        items += Item(key, content)
     }
 }
 
@@ -174,14 +193,16 @@ internal fun Md3eGroup(
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         scope.items.forEachIndexed { index, item ->
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = md3eGroupItemShape(index, count),
-                color = MaterialTheme.colorScheme.surfaceBright,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                tonalElevation = 0.dp,
-            ) {
-                item()
+            key(item.key ?: index) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = md3eGroupItemShape(index, count),
+                    color = MaterialTheme.colorScheme.surfaceBright,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    tonalElevation = 0.dp,
+                ) {
+                    item.content()
+                }
             }
         }
     }
@@ -647,6 +668,70 @@ internal fun Md3eTextButton(
         },
     ) {
         Text(text = text, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
+internal fun Md3eDialogSheet(
+    title: String,
+    onDismissRequest: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
+    ModalBottomSheet(
+        onDismissRequest = onDismissRequest,
+        sheetState = sheetState,
+        shape = MaterialTheme.shapes.extraLarge,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        dragHandle = { BottomSheetDefaults.DragHandle() },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .padding(horizontal = Md3eSpacing.lg)
+                .padding(top = Md3eSpacing.xs, bottom = Md3eSpacing.lg),
+            verticalArrangement = Arrangement.spacedBy(Md3eSpacing.sm),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLargeEmphasized,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            content()
+        }
+    }
+}
+
+@Composable
+internal fun Md3eSheetButtons(
+    cancelText: String,
+    onCancel: () -> Unit,
+    confirmText: String,
+    onConfirm: () -> Unit,
+    confirmEnabled: Boolean = true,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = Md3eSpacing.xs),
+        horizontalArrangement = Arrangement.spacedBy(Md3eSpacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Md3eTextButton(
+            text = cancelText,
+            onClick = onCancel,
+            modifier = Modifier.weight(1f),
+        )
+        Md3eFilledButton(
+            text = confirmText,
+            onClick = onConfirm,
+            modifier = Modifier.weight(1f),
+            enabled = confirmEnabled,
+        )
     }
 }
 

@@ -62,13 +62,13 @@ AppearanceSettingsStore <-> AndroidLSPrivilegeRepository <-> LSPrivilegeViewMode
                                                                     |
                                                                     v
 LSPrivilegeApp（主题 + 系统栏）
-  ├─ UiStyle.MIUIX              -> MiuixTheme -> Miuix NavDisplay / screens / overlays
-  └─ UiStyle.MATERIAL_EXPRESSIVE -> MaterialExpressiveTheme -> AnimatedContent(path) / MD3E screens / overlays
+  ├─ UiStyle.MIUIX              -> MiuixTheme -> LSPrivilegeNavHost（Miuix 转场）/ Miuix screens / overlays
+  └─ UiStyle.MATERIAL_EXPRESSIVE -> MaterialExpressiveTheme -> LSPrivilegeNavHost（MD3E 转场）/ MD3E screens / overlays
 ```
 
 不变量：
 
-- `LSPrivilegeUiState` 与 `navigationPath(state)` 仍是唯一导航权威。
+- `LSPrivilegeUiState.navigation`（`navigationPath(state)`）是唯一导航权威。
 - 切换 UI 风格保留当前页面路径与全部 ViewModel 状态。
 - 初版默认值为 `UiStyle.MIUIX`、`ThemeMode.SYSTEM`、`dynamicColorEnabled = true`；最终规则为缺失/未知 `ui_style` → `MATERIAL_EXPRESSIVE`，显式保存的 `miuix` → `MIUIX`，`ThemeMode.SYSTEM`，`dynamicColorEnabled = true`。
 - API < 31 或关闭动态取色时，MD3E 使用编译期静态配色；不得崩溃或出现缺色。
@@ -321,8 +321,8 @@ LSPrivilegeApp（主题 + 系统栏）
 
 - `Md3eNavTransition.kt`：push 不再调用 `NavTransitions.MiuixDefault`，改为在 MD3E 内本地实现，仅使用 NavDisplay 运行时。本地 push 使用整屏滑入、被覆盖页面 25% 视差、轻微降透明，并新增 `Md3ePushMotion`，采用 Material 3 进入屏幕规范：400 ms 强调减速（`CubicBezierEasing(0.05, 0.7, 0.1, 1)`）。保留现有 `Md3ePopTransition` 缩放/预测返回实现、遮罩与 effects 不变。
 - `Md3eComponents.kt`：移除所有分组的通用 `animateContentSize()`，避免进入页面首帧额外调度尺寸动画；列表行继续使用 2dp 间距与首尾形状变化。
-- `Md3eApp.kt`：主要导航 action 在委托 ViewModel 前先即时更新 NavDisplay back stack，状态推导路径在 `SideEffect` 中同步。状态推导路径仍是最终权威；即时更新减少 tap→转场之间的一次 composition/effect 跳转。延迟二级页面正文的 `rememberContentReady` 方案已原型验证并放弃：抽帧显示正文在滑动期间明显空白，随后再淡入。交付实现保持正文全程可见，与 BakaSU 较轻的 entry 一致。
-- `LSPrivilegeViewModel.kt`：`updateStateIfChanged` 抑制异步 profile/debug 刷新产生的相等状态发射，避免打开 Advanced 时在数据未变化的情况下额外触发整屏重组。
+- `LSPrivilegeNavigation.kt` 与 `LSPrivilegeNavHost.kt`：`LSPrivilegeUiState.navigation` 是类型化页面栈；`LSPrivilegeNavigationActions` 执行每个导航 action 后从结果状态同步 back stack，在不重复父级路径字面量的前提下减少一次 composition/effect 跳转。共享的 `LSPrivilegeNavHost` 为两套外壳统一拥有 entry 列表与返回流程。延迟二级页面正文的 `rememberContentReady` 方案已原型验证并放弃：抽帧显示正文在滑动期间明显空白，随后再淡入。交付实现保持正文全程可见，与 BakaSU 较轻的 entry 一致。
+- `LSPrivilegeViewModel.kt`：异步 profile/debug 刷新直接使用 `MutableStateFlow.update`；StateFlow 已按相等性合并值。冗余的 `updateStateIfChanged` helper 已在可维护性整改中删除。
 - 不改变导航语义、持久化、字符串、Miuix 视觉组件或 native。
 
 明确保留：预测式返回缩放几何、pop/commit 收尾与 Miuix 导航保持不变。
@@ -339,3 +339,18 @@ LSPrivilegeApp（主题 + 系统栏）
 - 同一操作在 debug 构建下有多个 janky 帧，95/99 分位可达 150 ms。Android 17 `00020159N000284` 的 release（R8 优化）构建多次采样在 1 个 janky 帧（1.28%，50 分位 9 ms / 90 分位 12 ms / 95 分位 14 ms / 99 分位 25 ms）到 3 个 janky 帧（3.95%，99 分位 101 ms）之间波动；release 下 `Advanced → About` 对照为 3 个 janky 帧、99 分位 65 ms，说明状态更新守卫可减少冗余异步刷新，但不能完全消除首帧组合长尾。录屏显示整屏滑动连续、正文全程可见，无空白正文、跳变、停顿或白闪。400 ms 强调减速 push 被视觉复核判定为比先前 300 ms 滑动更平滑。录屏为可变帧率，未宣称子帧级平滑度。
 - API 30 `82c9e320`：release APK 可正常打开 Advanced 并返回；使用同一套与平台无关的 NavDisplay 转场。
 - 最终 release APK `versionCode=701` 已安装到两台设备（`lastUpdateTime` 2026-12-17 12:58）；两台均停留在首页、Material/跟随系统主题，既有设置保留。预测式返回几何、pop 收尾、遮罩与 effects 均未改动。
+
+## 后处理底部弹层与卡片配色（2026-12-17）
+
+**动机与范围（M 级）：** MD3E 后处理倒计时/确认此前使用居中 `AlertDialog`，与期望的底部弹层交互不一致；同时 `tertiaryContainer` 卡片与默认 `primary` 填充按钮配色冲突。影响文件：`ui/Md3eConfirmDialogs.kt` 与 `ui/Md3eMainScreen.kt`；不修改状态、action、字符串、导航、持久化或 native 代码。
+
+- **行为差异：** `Md3ePostProcessCountdownDialog` 与 `Md3ePostProcessConfirmDialog` 共用 `Md3ePostProcessSheet`：带拖动条的 `ModalBottomSheet`，采用 `extraLarge` 形状、`surfaceContainerHigh`、标题/正文、取消文字按钮与填充确认按钮；关闭/确认回调、文案与倒计时更新保持不变。`Md3eOverwriteDialog` 仍为 `AlertDialog`。
+- `Md3ePostProcessCard` 由 `tertiaryContainer` 改为 `primaryContainer` / `onPrimaryContainer`，使填充主按钮与卡片表面属于同一色系。
+- **验证计划：** 运行 `gradlew.bat :app:testDebugUnitTest :app:assembleDebug` 与 `:app:lintDebug`；后处理弹窗需触发攻击流程才能打开，不在设备上实际弹出。结果：测试/构建成功；lint 仍为既有 7 条基线发现，改动范围无 findings。
+
+## 通用对话框统一为底部弹层（2026-12-17）
+
+**动机与范围（M 级）：** Miuix 基于 `OverlayDialog` 的解析/输入/提示/列表、覆盖确认、profile 删除与后处理弹窗在手机上呈现为底部弹窗；MD3E 多数仍使用居中 `AlertDialog`/`Dialog`。影响文件：`ui/Md3eComponents.kt`、`ui/Md3eGenericDialogs.kt`、`ui/Md3eConfirmDialogs.kt`、`ui/Md3eParametersScreens.kt`。不修改状态、action、字符串、导航、持久化或 native 代码。
+
+- **行为差异：** 共享 `Md3eDialogSheet`（带拖动条、`extraLarge` 形状、`surfaceContainerHigh`、标题与 IME padding 的 `ModalBottomSheet`）取代 `Md3eAlertDialog` 与自定义列表 `Dialog`，用于通用 LIST/INPUT/CONFIRM/NOTICE 弹窗（含 OTA 链接与本地镜像解析）、覆盖确认、profile 删除确认以及后处理倒计时/确认。`Md3eSheetButtons` 统一取消 + 填充确认按钮；NOTICE 保留可选指南按钮与关闭；profile 删除保留红色破坏性文字操作。执行日志与管理器选择器原本已是底部弹层。
+- **验证：** `gradlew.bat :app:testDebugUnitTest :app:assembleRelease` 成功；`:app:lintDebug` 仍为既有 7 条基线发现，改动范围无 findings。A17 release 冒烟打开 LoadConfig → `解析完整包链接`，确认底部弹层显示标题 `完整包链接`、输入提示、取消与 `开始解析`。两台设备已安装 release `versionCode=702`；后处理、覆盖确认与 profile 删除弹层需触发攻击/写入/删除流程，未在设备上实际弹出验证。
